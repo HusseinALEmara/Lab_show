@@ -18,7 +18,7 @@ test('links: what a device builds, another device parses back exactly', () => {
             const link = buildLink({ kind, mode, code, endpoint: '203.0.113.7:51234', token });
             const parsed = parseLink(link);
             assert.deepEqual(parsed, {
-                kind, mode, code, host: '203.0.113.7', port: 51234, webUrl: 'http://203.0.113.7:51234', token, username: '', password: ''
+                kind, mode, code, host: '203.0.113.7', port: 51234, webUrl: 'http://203.0.113.7:51234', token, username: ''
             }, `${kind}/${mode}`);
         }
     }
@@ -26,15 +26,18 @@ test('links: what a device builds, another device parses back exactly', () => {
         'without a tunnel the link is the device\'s own public address');
 });
 
-test('links: the broadcast password survives a round trip in the p parameter', () => {
+test('links: the password is never carried by a link', () => {
     const code = 'ABCDEFGHJKLM';
     const token = 'ABCDEFGHJKLM';
     const link = buildLink({
         kind: 'send', mode: 'global', code, endpoint: '203.0.113.7:51234', token, password: 'abc-123_XY'
     });
-    assert.equal(new URL(link).searchParams.get('p'), 'abc-123_XY');
-    assert.equal(parseLink(link).password, 'abc-123_XY');
-    assert.equal(parseLink(link.replace('&p=abc-123_XY', '&p=bad!')), null, 'invalid passwords are refused');
+    assert.equal(new URL(link).searchParams.has('p'), false, 'buildLink never writes a password');
+    assert.equal(parseLink(link).password, undefined);
+    // Even an old link that still contains p cannot pass a password to the joiner.
+    const oldLink = `${link}&p=abc-123_XY`;
+    assert.equal(new URL(oldLink).searchParams.get('p'), 'abc-123_XY');
+    assert.equal(parseLink(oldLink).password, undefined);
 });
 
 test('links: global joins use only HTTPS when a tunnel is available', () => {

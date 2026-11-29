@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const { createTunnel, parseEnv } = require('../src/network/tunnel');
+const { createTunnel, parseEnv, waitForDns } = require('../src/network/tunnel');
 
 // A stand-in for the cloudflared program: prints what the real one prints.
 function fakeSpawn(lines, { exitAfterMs = null } = {}) {
@@ -73,6 +73,35 @@ test('tunnel failures are reported, not hidden', async () => {
     await assert.rejects(crashing.start(), /exited/);
     const missing = createTunnel({ binary: 'x', localPort: 1, spawnFn: () => { throw new Error('ENOENT'); } });
     await assert.rejects(missing.start(), /ENOENT/);
+});
+
+test('the public address is checked with the device DNS first, then Cloudflare', async () => {
+    async function resolveWith(firstWorks) {
+        const calls = [];
+        let created = 0;
+        const makeResolver = () => {
+            const order = created++;
+            const resolver = {
+                servers: null,
+                setServers(list) { this.servers = list; },
+                resolve4: async (host) => {
+                    calls.push({ host, servers: resolver.servers });
+                    if (order === 0 ? firstWorks : !firstWorks) return ['203.0.113.10'];
+                    throw new Error('blocked');
+                }
+            };
+            return resolver;
+        };
+        return { calls, ok: await waitForDns('quick.trycloudflare.com', { timeoutMs: 1000, makeResolver }) };
+    }
+    const deviceDns = await resolveWith(true);
+    assert.equal(deviceDns.ok, true);
+    assert.deepEqual(deviceDns.calls, [{ host: 'quick.trycloudflare.com', servers: null }],
+        'a working device DNS is enough; 1.1.1.1 must not be required');
+    const fallback = await resolveWith(false);
+    assert.equal(fallback.ok, true, 'Cloudflare is still used when the device DNS is blocked');
+    assert.equal(fallback.calls.length, 2);
+    assert.equal(fallback.calls[1].servers[0], '1.1.1.1');
 });
 
 test('.env: keys, comments, quotes; nothing else is read', () => {

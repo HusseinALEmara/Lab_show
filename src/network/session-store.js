@@ -49,6 +49,9 @@ function createSessionStore({ now = Date.now } = {}) {
             relayToken: session.relayToken,
             globalUrl: session.globalUrl,
             reachability: session.reachability,
+            // A global link is only shared when a public HTTPS address or a router
+            // port exists; a LAN-only fallback is never shown as a global link.
+            publicReach: session.publicReach,
             protocolVersion: session.protocolVersion,
             durationMinutes: session.durationMinutes,
             expiresAt: session.expiresAt,
@@ -79,7 +82,7 @@ function createSessionStore({ now = Date.now } = {}) {
 
     function create({
         code, title, durationMinutes, networkMode, username, password, relayToken, globalUrl, protocolVersion, reachability = 'lan',
-        maxViewers = MAX_VIEWERS_DEFAULT, broadcastMode = 'many', publicMaxViewers = 0
+        publicReach = false, maxViewers = MAX_VIEWERS_DEFAULT, broadcastMode = 'many', publicMaxViewers = 0
     }) {
         const duration = normalizeDurationMinutes(durationMinutes);
         const viewersLimit = Math.min(Math.max(Number(maxViewers) || MAX_VIEWERS_DEFAULT, 1), MAX_VIEWERS_ABSOLUTE);
@@ -95,6 +98,7 @@ function createSessionStore({ now = Date.now } = {}) {
             relayToken: typeof relayToken === 'string' ? relayToken : '',
             globalUrl: typeof globalUrl === 'string' ? globalUrl : '',
             reachability,
+            publicReach: Boolean(publicReach),
             protocolVersion: protocolVersion || null,
             durationMinutes: duration,
             expiresAt: duration ? now() + duration * 60 * 1000 : null,

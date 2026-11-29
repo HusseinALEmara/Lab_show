@@ -25,21 +25,29 @@ async function start(config) {
         resolvePublicEndpoint: (port, protocol) => mapper.map(port, protocol),
         resolveWebUrl: async (localPort) => {
             if (config.tunnelOff) return null;
-            if (!tunnel) {
-                tunnel = createTunnel({
-                    binary: config.cloudflared,
-                    localPort,
-                    token: config.tunnelToken || '',
-                    publicUrl: config.publicUrl || '',
-                    cwd: config.workDir
-                });
+            // A quick tunnel sometimes registers but its name is not visible to the
+            // local resolver yet. Retry once with a fresh tunnel instead of handing
+            // out a local-only link for a global session.
+            for (let attempt = 0; attempt < 2; attempt += 1) {
+                if (!tunnel) {
+                    tunnel = createTunnel({
+                        binary: config.cloudflared,
+                        localPort,
+                        token: config.tunnelToken || '',
+                        publicUrl: config.publicUrl || '',
+                        startTimeoutMs: attempt === 0 ? 45000 : 70000,
+                        cwd: config.workDir
+                    });
+                }
+                try {
+                    return await tunnel.start();
+                } catch (error) {
+                    channel.send({ type: 'log', message: `tunnel attempt ${attempt + 1}: ${error.message}` });
+                    tunnel.stop();
+                    tunnel = null;
+                }
             }
-            try {
-                return await tunnel.start();
-            } catch (error) {
-                channel.send({ type: 'log', message: `tunnel: ${error.message}` });
-                return null;
-            }
+            return null;
         }
     });
     const info = await node.start();

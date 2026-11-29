@@ -16,16 +16,27 @@ const REGISTERED = /Registered tunnel connection|Connection [0-9a-f-]+ registere
 
 // cloudflared prints a quick tunnel's address before its name exists in DNS; a resolver
 // asked too early remembers "no such name" for minutes. So the address is handed out
-// only once Cloudflare's own resolver (1.1.1.1) answers for it.
-async function waitForDns(hostname, { timeoutMs = 40000, servers = ['1.1.1.1', '1.0.0.1'] } = {}) {
-    const resolver = new dns.promises.Resolver({ timeout: 3000, tries: 1 });
-    resolver.setServers(servers);
+// only once it resolves. The device's own DNS is tried FIRST: on many networks (and in
+// several countries) queries to 1.1.1.1 are blocked, which made a working tunnel look
+// dead and left a global link with only a local address. Cloudflare's resolvers are a
+// fallback, not the only way to check.
+async function waitForDns(hostname, {
+    timeoutMs = 40000,
+    servers = ['1.1.1.1', '1.0.0.1'],
+    makeResolver = () => new dns.promises.Resolver({ timeout: 3000, tries: 1 })
+} = {}) {
+    const system = makeResolver();
+    const cloudflare = makeResolver();
+    cloudflare.setServers(servers);
+    const resolvers = [system, cloudflare];
     const until = Date.now() + timeoutMs;
     while (Date.now() < until) {
-        try {
-            const addresses = await resolver.resolve4(hostname);
-            if (addresses.length) return true;
-        } catch (error) { /* not yet */ }
+        for (const resolver of resolvers) {
+            try {
+                const addresses = await resolver.resolve4(hostname);
+                if (addresses.length) return true;
+            } catch (error) { /* not yet, or this resolver is blocked */ }
+        }
         await new Promise((resolve) => setTimeout(resolve, 1500));
     }
     return false;

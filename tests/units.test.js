@@ -265,6 +265,28 @@ test('the create-link page manages one broadcast with a typed limit and a simple
     assert.match(room, /btnRoomCast\.addEventListener/);
 });
 
+test('a link starts the broadcast immediately and keeps the password off the link', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
+    const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'app.js'), 'utf8');
+    const links = fs.readFileSync(path.join(__dirname, '..', 'src', 'network', 'links.js'), 'utf8');
+    const server = fs.readFileSync(path.join(__dirname, '..', 'src', 'network', 'server.js'), 'utf8');
+    const i18n = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'i18n.js'), 'utf8');
+    assert.doesNotMatch(html, /id="btnStartBroadcast"/, 'no start-broadcast button');
+    assert.doesNotMatch(html, /id="btnOpenRoom"/, 'no separate public-broadcast start button');
+    assert.match(app, /startScreenBroadcast\(\)/, 'sharing begins when the person joins');
+    assert.match(app, /openBroadcastWindow\(title\)/, 'the single broadcast opens with the link');
+    assert.match(app, /openBroadcastsDrawer\(\)/);
+    assert.match(app, /publicReach === false/, 'a local-only fallback is never shown as global');
+    assert.doesNotMatch(app, /p=\$\{/, 'no password is appended to a link');
+    assert.doesNotMatch(links, /params\.set\('p'/, 'links never carry a password');
+    assert.doesNotMatch(server, /username: name, password: password \|\| '', webUrl/, 'the server does not put the password in a link');
+    assert.match(i18n, /'mesh\.currentBroadcasts': 'نافذة البث الحالي'/);
+    assert.match(i18n, /'mesh\.currentBroadcasts': 'Current broadcast window'/);
+    assert.match(i18n, /'mesh\.viewIncoming': 'استقبال بثوث'/);
+    assert.match(i18n, /'mesh\.modeGlobal': 'عالمي'/, 'the global button has no parenthesis');
+    assert.match(i18n, /'mesh\.modeGlobal': 'Global'/);
+});
+
 test('the Windows shortcut and installer use the generated application icon', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
     const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');

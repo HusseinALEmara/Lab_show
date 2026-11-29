@@ -59,7 +59,6 @@
     const selfLabel = $('selfLabel');
     const remoteVideo = $('remoteVideo');
     const viewerTitle = $('viewerTitle');
-    const btnStartBroadcast = $('btnStartBroadcast');
     const btnStopBroadcast = $('btnStopBroadcast');
     const btnControlToggle = $('btnControlToggle');
     const keyPad = $('keyPad');
@@ -75,7 +74,6 @@
     const viewerRelayStatus = $('viewerRelayStatus');
     const btnReceiverPause = $('btnReceiverPause');
     const btnFullscreen = $('btnFullscreen');
-    const btnOpenRoom = $('btnOpenRoom');
     const btnCurrentBroadcasts = $('btnCurrentBroadcasts');
     const btnViewIncoming = $('btnViewIncoming');
     const waitingText = $('waitingText');
@@ -203,25 +201,20 @@
     tabCreate.addEventListener('click', () => showWelcomeTab('create'));
     tabJoin.addEventListener('click', () => showWelcomeTab('join'));
 
-    // The broadcast window is the streaming view of the session created on this page.
-    if (btnOpenRoom) {
-        btnOpenRoom.addEventListener('click', async () => {
-            if (!hasBridge) return setStatus(meshCreateStatus, 'send.desktopOnly', 'err');
-            if (!sessionCode || broadcastMode !== 'single') {
-                return setStatus(meshCreateStatus, 'err.no-active-share', 'err');
-            }
-            const result = await api.openRoom({
-                role: 'owner',
-                fromSession: 1,
-                title: meshTitle.value.trim() || t('mesh.defaultTitle'),
-                name: t('mesh.hostName'),
-                mode: networkMode === 'global' ? 'global' : 'local',
-                duration: Number(meshDuration.value),
-                publicMaxViewers
-            });
-            if (!result || !result.ok) return setStatus(meshCreateStatus, 'mesh.roomFailed', 'err');
-            setStatus(meshCreateStatus, 'pub.opened', 'ok');
+    // The public broadcast window is opened as soon as the link is created; there is
+    // no separate "start broadcasting" step or extra confirmation.
+    async function openBroadcastWindow(title) {
+        if (!hasBridge || !sessionCode || broadcastMode !== 'single') return false;
+        const result = await api.openRoom({
+            role: 'owner',
+            fromSession: 1,
+            title: title || t('mesh.defaultTitle'),
+            name: t('mesh.hostName'),
+            mode: networkMode === 'global' ? 'global' : 'local',
+            duration: Number(meshDuration.value),
+            publicMaxViewers
         });
+        return Boolean(result && result.ok);
     }
 
     bindSegmented(meshNetworkMode);
@@ -282,16 +275,26 @@
                     setStatus(meshCreateStatus, errorKey(response, 'mesh.linkFailed'), 'err');
                     return;
                 }
+                // A global session with no public HTTPS address and no router port is
+                // local only. Never present such a link as a global one.
+                if (mode === 'global' && response.session && response.session.publicReach === false) {
+                    if (socket && socket.connected) socket.emit('host:delete');
+                    setStatus(meshCreateStatus, 'err.no-public-address', 'err');
+                    return;
+                }
                 sessionCode = response.session.code;
                 sessionPassword = password || '';
-                const link = response.session.globalUrl || `http://127.0.0.1:${info.port}/j?k=s&c=${response.session.code}&t=${response.session.relayToken}&p=${encodeURIComponent(password || '')}`;
+                const link = response.session.globalUrl;
+                if (!link) {
+                    setStatus(meshCreateStatus, 'mesh.linkFailed', 'err');
+                    return;
+                }
                 meshLinkText.textContent = link;
                 meshLinkBox.hidden = false;
                 setStatus(meshCreateStatus, 'mesh.linkCreated', 'ok');
                 myRole = 'host';
                 broadcastMeta.textContent = `${t('mesh.host')} · ${sessionCode}`;
                 btnViewIncoming.hidden = broadcastMode !== 'many';
-                btnOpenRoom.hidden = broadcastMode !== 'single';
                 btnViewLive.hidden = broadcastMode !== 'single';
                 sessionState = response.session;
                 roomActive = Boolean(response.room);
@@ -302,6 +305,10 @@
                 // Attach signaling listeners now so an early offer is not lost while
                 // the host is still on the link page.
                 setupBroadcastUI();
+                // Show the current picture and the joined names immediately, and start
+                // a one-to-many broadcast without a separate start button.
+                openBroadcastsDrawer();
+                if (broadcastMode === 'single') openBroadcastWindow(title);
             });
         } catch (err) {
             meshCreateBtn.disabled = false;
@@ -321,7 +328,6 @@
         meshLinkBox.hidden = true;
         meshLinkText.textContent = '';
         btnViewIncoming.hidden = true;
-        btnOpenRoom.hidden = true;
         btnViewLive.hidden = true;
         sessionSidePanel.hidden = true;
         broadcastsDrawer.hidden = true;
@@ -354,7 +360,7 @@
                 code: parsed.code, token: parsed.token,
                 mode: parsed.mode === 'global' ? 'global' : 'local',
                 name,
-                password: parsed.password || password
+                password
             });
             meshJoinBtn.disabled = false;
             if (!result || !result.ok) return setStatus(meshJoinStatus, 'mesh.roomFailed', 'err');
@@ -414,7 +420,7 @@
         }).then(async (ok) => {
             if (!ok || !socket) throw new Error('connect failed');
             sessionCode = parsed.code;
-            sessionPassword = parsed.password || password;
+            sessionPassword = password;
             networkMode = parsed.mode;
             // The server decides who presents; the link's username is part of the
             // global-session credential and must be forwarded exactly.
@@ -424,7 +430,7 @@
                     title: name,
                     username: parsed.username || '',
                     token: parsed.token || '',
-                    password: parsed.password || password,
+                    password,
                     protocolVersion: window.LabShowProtocol ? window.LabShowProtocol.PROTOCOL_VERSION : undefined
                 }, (error, response) => {
                     if (error || !response || !response.ok) {
@@ -440,6 +446,11 @@
                     showPane('broadcast');
                     setupBroadcastUI();
                     setStatus(meshJoinStatus, 'mesh.linkCreated', 'ok');
+                    // The screen starts streaming as soon as the person joins; no
+                    // separate "start broadcast" button is needed.
+                    if (myRole === 'broadcaster' || (myRole === 'viewer' && !sessionBroadcasterId)) {
+                        startScreenBroadcast();
+                    }
                     resolve();
                 });
             });
@@ -471,8 +482,7 @@
             broadcasterCard.hidden = false;
             viewerCard.hidden = true;
             waitingCard.hidden = true;
-            btnStartBroadcast.hidden = false;
-            btnStopBroadcast.hidden = true;
+            btnStopBroadcast.hidden = !isBroadcasting;
             btnControlToggle.hidden = false;
             keyPad.hidden = true;
             isBroadcasting = false;
@@ -747,15 +757,22 @@
 
     // One list, two meanings: live sources when several people send to this device,
     // viewer names when this device sends one public broadcast to everybody.
-    function sideEntries() {
+    function sideEntries(includeOwner = false) {
         if (broadcastMode === 'single') {
-            return roomParticipants
-                .filter((person) => !person.isOwner)
-                .map((person) => ({ id: person.id, name: person.name, live: false }));
+            const entries = roomParticipants.map((person) => ({
+                id: person.id, name: person.name, live: false, owner: Boolean(person.isOwner)
+            }));
+            if (!includeOwner) return entries.filter((entry) => !entry.owner);
+            if (!entries.some((entry) => entry.owner)) {
+                entries.unshift({ id: 'owner', name: t('mesh.hostName'), live: false, owner: true });
+            }
+            return entries;
         }
-        return (sessionState && sessionState.students ? sessionState.students : [])
+        const entries = (sessionState && sessionState.students ? sessionState.students : [])
             .filter((student) => student.id !== myStudentId)
             .map((student) => ({ id: student.id, name: student.title, live: Boolean(student.isSharing && !student.isPaused) }));
+        if (includeOwner) entries.unshift({ id: 'owner', name: t('mesh.hostName'), live: Boolean(outStream), owner: true });
+        return entries;
     }
 
     function renderSidePanel() {
@@ -764,7 +781,7 @@
         setText(sessionSideHeading, 'mesh.sideHeading');
         const entries = sideEntries();
         sessionSideEmpty.hidden = entries.length > 0;
-        if (drawerEmpty) drawerEmpty.hidden = entries.length > 0;
+        if (drawerEmpty) drawerEmpty.hidden = sideEntries(true).length > 0;
         sessionSideList.replaceChildren(...entries.map((entry) => {
             const li = document.createElement('li');
             li.className = 'session-item';
@@ -778,7 +795,7 @@
             return li;
         }));
         if (!broadcastsDrawer || broadcastsDrawer.hidden) return;
-        drawerList.replaceChildren(...entries.map((entry) => {
+        drawerList.replaceChildren(...sideEntries(true).map((entry) => {
             const li = document.createElement('li');
             li.className = 'drawer-item';
             const name = document.createElement('span');
@@ -788,7 +805,7 @@
             tag.className = `tag${entry.live ? ' live' : ''}`;
             setText(tag, entry.live ? 'mesh.drawerLive' : 'mesh.sideWaiting');
             li.append(name, tag);
-            if (broadcastMode === 'many' && entry.live) {
+            if (broadcastMode === 'many' && entry.live && !entry.owner) {
                 const view = document.createElement('button');
                 view.type = 'button';
                 view.className = 'btn-secondary small';
@@ -806,16 +823,21 @@
     }
 
     function openBroadcastsDrawer() {
-        renderSidePanel();
         broadcastsDrawer.hidden = false;
-        if (broadcastMode === 'single' && roomReceiver) {
+        renderSidePanel();
+        // The window shows the picture this device is broadcasting, or the picture
+        // being received, plus the names chosen by everyone who joined.
+        const selfHasVideo = selfVideo.srcObject && selfVideo.srcObject.getVideoTracks().length;
+        const remoteHasVideo = remoteVideo.srcObject && remoteVideo.srcObject.getVideoTracks().length;
+        const stream = selfHasVideo ? selfVideo.srcObject
+            : (roomReceiver ? roomReceiver.stream : (remoteHasVideo ? remoteVideo.srcObject : null));
+        if (stream) {
             drawerVideoBox.hidden = false;
-            drawerVideo.srcObject = roomReceiver.stream;
-        } else if (remoteVideo.srcObject) {
-            drawerVideoBox.hidden = false;
-            drawerVideo.srcObject = remoteVideo.srcObject;
+            drawerVideo.srcObject = stream;
+            setText(drawerVideoTitle, selfHasVideo ? 'mesh.broadcaster' : 'mesh.drawerLive');
         } else {
             drawerVideoBox.hidden = true;
+            drawerVideo.srcObject = null;
         }
     }
 
@@ -851,16 +873,14 @@
         viewerRelayControl.hidden = true;
     }
 
-    // ---------- Broadcaster: start sharing ----------
-    btnStartBroadcast.addEventListener('click', async () => {
+    // ---------- Broadcaster: sharing starts with the join itself ----------
+    async function startScreenBroadcast() {
         if (!socket || !socket.connected) return;
         if (myRole === 'host') return;
         if (myRole === 'viewer' && sessionBroadcasterId) return;
+        if (isBroadcasting || outStream) return;
 
         try {
-            setText(btnStartBroadcast, 'recv.generating');
-            btnStartBroadcast.disabled = true;
-
             outStream = await navigator.mediaDevices.getDisplayMedia({
                 video: { frameRate: { ideal: 60, max: 60 }, width: { ideal: 1920, max: 1920 }, height: { ideal: 1080, max: 1080 } },
                 audio: false
@@ -868,14 +888,10 @@
             selfVideo.srcObject = outStream;
             selfLabel.textContent = t('mesh.broadcaster');
 
-            // Mark self as sharing on server
             socket.emit('student:start');
             isBroadcasting = true;
-            btnStartBroadcast.hidden = true;
             btnStopBroadcast.hidden = false;
             setText(broadcastPill, 'mesh.broadcasting');
-
-            // Start WebRTC to host (we are the broadcaster sending TO host)
             startOutgoingWebRTC();
 
             outStream.getVideoTracks()[0].addEventListener('ended', () => {
@@ -884,10 +900,8 @@
         } catch (err) {
             console.error('capture', err);
             setStatus(broadcastPill, 'send.captureFailed', 'err');
-            btnStartBroadcast.disabled = false;
-            I18n.setText(btnStartBroadcast, 'mesh.startBroadcast');
         }
-    });
+    }
 
     btnStopBroadcast.addEventListener('click', () => {
         stopLocalBroadcast();
@@ -918,10 +932,7 @@
             outWsSender = null;
         }
         selfVideo.srcObject = null;
-        btnStartBroadcast.hidden = false;
         btnStopBroadcast.hidden = true;
-        btnStartBroadcast.disabled = false;
-        I18n.setText(btnStartBroadcast, 'mesh.startBroadcast');
         setText(broadcastPill, 'mesh.paused');
         if (socket && socket.connected) {
             socket.emit('student:stop');

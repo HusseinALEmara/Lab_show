@@ -414,11 +414,12 @@ test('global code: the link holds the public address the router opened', async (
     }
 });
 
-test('global code: when the router cannot open a port, the reason is reported', async () => {
+test('global code: a router-only fallback is marked as not publicly reachable', async () => {
     const ctx = await startNodeWith(async () => ({ reachable: false, reason: 'cgnat' }));
     try {
         const { session } = await teacherWithSession(ctx, { networkMode: 'global' });
         assert.equal(session.reachability, 'cgnat');
+        assert.equal(session.publicReach, false, 'the interface must not present this as a global link');
         assert.match(new URL(session.globalUrl).searchParams.get('e'), new RegExp(`:${ctx.info.port}$`));
     } finally {
         await ctx.close();
@@ -486,7 +487,7 @@ test('one session is the same entity as its single public broadcast', async () =
 
         const link = new URL(created.session.globalUrl);
         assert.equal(link.searchParams.get('k'), 'r');
-        assert.equal(link.searchParams.get('p'), 'PASS1234');
+        assert.equal(link.searchParams.has('p'), false, 'the password is not shared through the link');
         const code = link.searchParams.get('c');
         const token = link.searchParams.get('t');
 
@@ -716,8 +717,11 @@ test('global code with a tunnel: the link is the device\'s https address and ope
         const { session } = await teacherWithSession(ctx, { networkMode: 'global' });
         assert.ok(session.globalUrl.startsWith('https://quiet-sun.trycloudflare.com/j?'), session.globalUrl);
         assert.equal(session.reachability, 'tunnel');
+        assert.equal(session.publicReach, true, 'the interface can show this link as global');
         assert.equal(new URL(session.globalUrl).searchParams.has('e'), false,
             'the plaintext endpoint must not travel with an HTTPS global link');
+        assert.equal(new URL(session.globalUrl).searchParams.has('p'), false,
+            'the broadcast password stays on the broadcasting device');
         // The same page the tunnel serves, asked from this node directly.
         const path = new URL(session.globalUrl).pathname + new URL(session.globalUrl).search;
         const response = await fetch(`http://127.0.0.1:${ctx.info.port}${path}`);
@@ -892,6 +896,8 @@ test('joining a password-protected session needs the right password', async () =
         assert.equal((await ask(host, 'host:register', { secret: ctx.info.hostSecret })).ok, true);
         const created = await ask(host, 'host:create', { durationMinutes: 60, password: 'abc12345' });
         assert.equal(created.ok, true);
+        assert.equal(new URL(created.session.globalUrl).searchParams.has('p'), false,
+            'the password is checked on this device, not handed out in the link');
         const joiner = await ctx.open();
         assert.equal((await ask(joiner, 'student:join', { code: created.session.code, password: 'wrong123' })).error,
             'bad-password');

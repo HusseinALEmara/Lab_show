@@ -37,6 +37,7 @@ const MESSAGES = {
     'session-full': 'وصل البث إلى الحد الأقصى للمشاهدين (20 شخصاً).',
     'not-in-session': 'لست ضمن هذه الجلسة.',
     'relay-attach-failed': 'تعذر ربط جهاز الإعادة بالوالد.',
+    'no-public-address': 'تعذر إنشاء رابط عالمي؛ تأكد من اتصال الإنترنت ثم أعد المحاولة.',
     'no-room': 'لا يوجد بث عمومي بهذا الرمز.',
     'bad-token': 'رابط البث العمومي غير صالح.',
     'room-full': 'البث العمومي ممتلئ.',
@@ -491,12 +492,13 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
             const globalUrl = buildLink({
                 kind: single ? 'room' : 'send', mode: global ? 'global' : 'local', code,
                 endpoint: linkEndpoint(endpoint, webUrl, global), token: relayToken,
-                username: name, password: password || '', webUrl
+                username: name, webUrl
             });
 
             const session = store.create({
                 code, title, durationMinutes, networkMode,
                 username: global ? name : '', password: password || '', relayToken, globalUrl, reachability,
+                publicReach: Boolean(webUrl || direct),
                 protocolVersion: protocolVersion || PROTOCOL_VERSION,
                 maxViewers: maxViewers || 20,
                 broadcastMode: single ? 'single' : 'many',

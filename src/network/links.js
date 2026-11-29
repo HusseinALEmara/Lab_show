@@ -6,6 +6,8 @@
 //     <web address of the device>/j?k=...&m=...&c=CODE&e=IP:PORT&t=TOKEN
 // where the web address is the device's public tunnel (https://....trycloudflare.com or
 // an institution's own domain) or, without a tunnel, http://<router public IP>:<port>.
+// The password is never part of a link: it stays on the broadcasting device and the
+// person joining types it in. A stolen link therefore cannot join a broadcast.
 // `e` also carries the direct address, tried first because it is faster.
 //
 // Shared by the Node side and the interface (loaded as a plain script there).
@@ -17,7 +19,6 @@
     const LEGACY_BASE = 'https://labshow.link/j';
     const CODE_PATTERN = /^(?:\d{6}|[A-Z2-9]{12})$/;
     const TOKEN_PATTERN = /^[A-Z2-9]{12}$/;
-    const PASSWORD_PATTERN = /^[A-Za-z0-9_-]{4,32}$/;
     const ENDPOINT_PATTERN = /^([A-Za-z0-9.-]+):(\d{2,5})$/;
 
     function cleanWebUrl(value) {
@@ -31,18 +32,19 @@
         }
     }
 
-    function buildLink({ kind = 'send', mode = 'local', code, endpoint, token = '', username = '', password = '', webUrl = '' }) {
+    function buildLink({ kind = 'send', mode = 'local', code, endpoint, token = '', username = '', webUrl = '' }) {
         const params = new URLSearchParams({ k: kind === 'room' ? 'r' : 's', m: mode === 'global' ? 'g' : 'l', c: code });
         if (endpoint) params.set('e', endpoint);
         if (token) params.set('t', token);
         if (username) params.set('u', username);
-        if (password) params.set('p', password);
         const origin = cleanWebUrl(webUrl) || (endpoint ? `http://${endpoint}` : '');
         return `${origin ? `${origin}/j` : LEGACY_BASE}?${params.toString()}`;
     }
 
     // Returns { kind, mode, code, host, port, webUrl, token, username } or null when the
     // text is not a Lab show link. Older links (labshow.link, without k/m) still parse.
+    // A `p` parameter from an old link is deliberately ignored: the password must be
+    // typed at join time, never carried by the link itself.
     function parseLink(raw) {
         let url;
         try {
@@ -55,10 +57,8 @@
         const p = url.searchParams;
         const code = String(p.get('c') || '').trim().toUpperCase();
         const token = String(p.get('t') || '').trim().toUpperCase();
-        const password = String(p.get('p') || '').trim();
         if (!CODE_PATTERN.test(code)) return null;
         if (token && !TOKEN_PATTERN.test(token)) return null;
-        if (password && !PASSWORD_PATTERN.test(password)) return null;
 
         let host = null;
         let port = null;
@@ -76,7 +76,7 @@
         const kind = p.get('k') === 'r' ? 'room' : 'send';
         const mode = p.get('m') === 'g' || (!p.get('m') && token) ? 'global' : 'local';
         if ((kind === 'room' || mode === 'global') && !token) return null;
-        return { kind, mode, code, host, port, webUrl, token, username: String(p.get('u') || '').trim(), password };
+        return { kind, mode, code, host, port, webUrl, token, username: String(p.get('u') || '').trim() };
     }
 
     // Addresses to try, in order: the direct one first (fastest), then the web address
@@ -85,8 +85,8 @@
         const targets = [];
         if (parsed && parsed.host && parsed.port) targets.push(`http://${parsed.host}:${parsed.port}`);
         if (parsed && parsed.webUrl && !targets.includes(parsed.webUrl)) targets.push(parsed.webUrl);
-        // A global join must never hand its token/password to a plaintext
-        // endpoint when an HTTPS tunnel is available in the link.
+        // A global join must never hand its token to a plaintext endpoint when
+        // an HTTPS tunnel is available in the link.
         if (parsed && parsed.mode === 'global') {
             const secure = targets.filter((url) => /^(https|wss):\/\//i.test(url));
             if (secure.length) return secure;
