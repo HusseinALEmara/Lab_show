@@ -29,6 +29,10 @@
     const meshPassword = $('meshPassword');
     const meshMaxViewers = $('meshMaxViewers');
     const meshNetworkMode = $('meshNetworkMode');
+    const meshBroadcastKind = $('meshBroadcastKind');
+    const meshKindHint = $('meshKindHint');
+    const meshUnlimited = $('meshUnlimited');
+    const meshUnlimitedWrap = $('meshUnlimitedWrap');
     const meshDuration = $('meshDuration');
     const meshCreateBtn = $('meshCreateBtn');
     const meshCreateStatus = $('meshCreateStatus');
@@ -72,6 +76,7 @@
     const btnReceiverPause = $('btnReceiverPause');
     const btnFullscreen = $('btnFullscreen');
     const btnOpenRoom = $('btnOpenRoom');
+    const btnCurrentBroadcasts = $('btnCurrentBroadcasts');
     const btnViewIncoming = $('btnViewIncoming');
     const waitingText = $('waitingText');
     // "View live broadcast" button on the welcome page - opens live view inline
@@ -82,6 +87,24 @@
     const inlineViewerTitle = $('inlineViewerTitle');
     const inlineViewerCard = $('inlineViewerCard');
     const inlineWaitingCard = $('inlineWaitingCard');
+    const inlineVideoBox = $('inlineVideoBox');
+    const btnInlineFullscreen = $('btnInlineFullscreen');
+    const btnInlineCast = $('btnInlineCast');
+
+    // One merged session: side panel and the current-broadcasts drawer.
+    const sessionSidePanel = $('sessionSidePanel');
+    const sessionSideHeading = $('sessionSideHeading');
+    const sessionSideList = $('sessionSideList');
+    const sessionSideEmpty = $('sessionSideEmpty');
+    const broadcastsDrawer = $('broadcastsDrawer');
+    const drawerList = $('drawerList');
+    const drawerEmpty = $('drawerEmpty');
+    const drawerVideoBox = $('drawerVideoBox');
+    const drawerVideo = $('drawerVideo');
+    const drawerVideoTitle = $('drawerVideoTitle');
+    const btnCloseDrawer = $('btnCloseDrawer');
+    const btnDrawerFullscreen = $('btnDrawerFullscreen');
+    const btnDrawerCast = $('btnDrawerCast');
 
     // ---------- State ----------
     let hostInfo = null;
@@ -107,7 +130,13 @@
     const relayButtonsBound = new WeakSet();
     let viewerCountNum = 0;
     let networkMode = 'local';
+    let broadcastMode = 'many';
     let maxViewers = 20;
+    let publicMaxViewers = 20;
+    let sessionState = null;
+    let roomActive = false;
+    let roomParticipants = [];
+    let roomReceiver = null;
     let sessionBroadcasterId = null;
     let controlAllowed = false;
     let isFullscreen = false;
@@ -133,18 +162,19 @@
         el.className = `status-text ${type}`;
     }
 
-    function segmentValue(el) {
+    function segmentValue(el, attribute = 'mode', fallback = 'local') {
         const active = el && el.querySelector('button.active');
-        return active ? active.dataset.mode : 'local';
+        return active && active.dataset[attribute] ? active.dataset[attribute] : fallback;
     }
 
-    function bindSegmented(el) {
+    function bindSegmented(el, attribute = 'mode', onChange) {
         el.addEventListener('click', (ev) => {
-            const btn = ev.target.closest('button[data-mode]');
+            const btn = ev.target.closest(`button[data-${attribute}]`);
             if (!btn) return;
-            el.querySelectorAll('button[data-mode]').forEach((b) => {
+            el.querySelectorAll(`button[data-${attribute}]`).forEach((b) => {
                 b.classList.toggle('active', b === btn);
             });
+            if (onChange) onChange(btn.dataset[attribute]);
         });
     }
 
@@ -173,16 +203,21 @@
     tabCreate.addEventListener('click', () => showWelcomeTab('create'));
     tabJoin.addEventListener('click', () => showWelcomeTab('join'));
 
-    // Public broadcast lives in its own window, opened by Electron.
+    // The broadcast window is the streaming view of the session created on this page.
     if (btnOpenRoom) {
         btnOpenRoom.addEventListener('click', async () => {
             if (!hasBridge) return setStatus(meshCreateStatus, 'send.desktopOnly', 'err');
+            if (!sessionCode || broadcastMode !== 'single') {
+                return setStatus(meshCreateStatus, 'err.no-active-share', 'err');
+            }
             const result = await api.openRoom({
                 role: 'owner',
+                fromSession: 1,
                 title: meshTitle.value.trim() || t('mesh.defaultTitle'),
                 name: t('mesh.hostName'),
-                mode: segmentValue(meshNetworkMode) === 'global' ? 'global' : 'local',
-                duration: Number(meshDuration.value)
+                mode: networkMode === 'global' ? 'global' : 'local',
+                duration: Number(meshDuration.value),
+                publicMaxViewers
             });
             if (!result || !result.ok) return setStatus(meshCreateStatus, 'mesh.roomFailed', 'err');
             setStatus(meshCreateStatus, 'pub.opened', 'ok');
@@ -190,11 +225,27 @@
     }
 
     bindSegmented(meshNetworkMode);
+    bindSegmented(meshBroadcastKind, 'kind', (kind) => {
+        broadcastMode = kind === 'single' ? 'single' : 'many';
+        meshUnlimited.disabled = broadcastMode !== 'single';
+        if (broadcastMode !== 'single') meshUnlimited.checked = false;
+        meshMaxViewers.disabled = meshUnlimited.checked;
+        setText(meshKindHint, broadcastMode === 'single' ? 'mesh.kindSingleHint' : 'mesh.kindManyHint');
+        setText(sessionSideHeading, 'mesh.sideHeading');
+        renderSidePanel();
+    });
+    meshUnlimited.addEventListener('change', () => {
+        meshMaxViewers.disabled = meshUnlimited.checked;
+    });
     meshCreateBtn.addEventListener('click', async () => {
         if (!hasBridge) return setStatus(meshCreateStatus, 'send.desktopOnly', 'err');
         const title = meshTitle.value.trim() || t('mesh.defaultTitle');
         const password = meshPassword.value.trim();
-        const maxViewersVal = Number(meshMaxViewers.value);
+        broadcastMode = segmentValue(meshBroadcastKind, 'kind', 'many') === 'single' ? 'single' : 'many';
+        // Private broadcasts have a bounded direct path; a single public broadcast
+        // may be unlimited, exactly as the owner chose.
+        const maxViewersVal = Math.min(20, Math.max(1, Number(meshMaxViewers.value) || 20));
+        publicMaxViewers = meshUnlimited.checked ? 0 : Math.min(1000, Math.max(1, Number(meshMaxViewers.value) || 20));
         const mode = segmentValue(meshNetworkMode);
         const duration = Number(meshDuration.value);
 
@@ -220,6 +271,8 @@
                 username: t('mesh.hostName'),
                 password: password || '',
                 maxViewers: maxViewersVal,
+                broadcastMode,
+                publicMaxViewers,
                 protocolVersion: window.LabShowProtocol ? window.LabShowProtocol.PROTOCOL_VERSION : undefined
             }, (error, response) => {
                 meshCreateBtn.disabled = false;
@@ -236,7 +289,15 @@
                 setStatus(meshCreateStatus, 'mesh.linkCreated', 'ok');
                 myRole = 'host';
                 broadcastMeta.textContent = `${t('mesh.host')} · ${sessionCode}`;
-                btnViewIncoming.hidden = false;
+                btnViewIncoming.hidden = broadcastMode !== 'many';
+                btnOpenRoom.hidden = broadcastMode !== 'single';
+                btnViewLive.hidden = broadcastMode !== 'single';
+                sessionState = response.session;
+                roomActive = Boolean(response.room);
+                roomParticipants = response.room && Array.isArray(response.room.participants)
+                    ? response.room.participants : [];
+                sessionSidePanel.hidden = false;
+                renderSidePanel();
                 // Attach signaling listeners now so an early offer is not lost while
                 // the host is still on the link page.
                 setupBroadcastUI();
@@ -259,6 +320,15 @@
         meshLinkBox.hidden = true;
         meshLinkText.textContent = '';
         btnViewIncoming.hidden = true;
+        btnOpenRoom.hidden = true;
+        btnViewLive.hidden = true;
+        sessionSidePanel.hidden = true;
+        broadcastsDrawer.hidden = true;
+        roomActive = false;
+        roomParticipants = [];
+        sessionState = null;
+        stopRoomReceiver();
+        renderSidePanel();
         myRole = null;
         setStatus(meshCreateStatus, 'mesh.cancelLinkSuccess', 'ok');
         showPane('welcome');
@@ -282,7 +352,8 @@
                 host: parsed.host, port: parsed.port, web: parsed.webUrl,
                 code: parsed.code, token: parsed.token,
                 mode: parsed.mode === 'global' ? 'global' : 'local',
-                name
+                name,
+                password: parsed.password || password
             });
             meshJoinBtn.disabled = false;
             if (!result || !result.ok) return setStatus(meshJoinStatus, 'mesh.roomFailed', 'err');
@@ -428,6 +499,8 @@
         boundSockets.add(socket);
 
         socket.on('session:state', (state) => {
+            sessionState = state;
+            renderSidePanel();
             if (!state) return;
             const previousBroadcaster = sessionBroadcasterId;
             sessionBroadcasterId = state.broadcasterId || null;
@@ -443,12 +516,51 @@
             setStatus(broadcastPill, 'recv.ended', 'err');
             stopIncoming();
             stopLocalBroadcast();
+            stopRoomReceiver();
         });
 
         socket.on('session:expired', () => {
             setStatus(broadcastPill, 'recv.expired', 'err');
             stopIncoming();
             stopLocalBroadcast();
+            stopRoomReceiver();
+        });
+
+        // The single public broadcast is delivered to this same page, so its names
+        // and picture appear beside the link form instead of in a separate app.
+        socket.on('room:state', (room) => {
+            roomActive = Boolean(room);
+            if (!room) {
+                roomParticipants = [];
+                stopRoomReceiver();
+            }
+            renderSidePanel();
+        });
+        socket.on('room:participants', (participants) => {
+            roomParticipants = Array.isArray(participants) ? participants : [];
+            renderSidePanel();
+        });
+        socket.on('room:video', (meta, data) => {
+            if (!roomReceiver) {
+                if (!WsMedia || !WsMedia.createVideoReceiver) return;
+                roomReceiver = WsMedia.createVideoReceiver({
+                    onNeedKeyframe: () => { if (socket && socket.connected) socket.emit('room:keyframe'); }
+                });
+                inlineRemoteVideo.srcObject = roomReceiver.stream;
+                drawerVideo.srcObject = roomReceiver.stream;
+                inlineViewerCard.hidden = false;
+                inlineWaitingCard.hidden = true;
+                drawerVideoBox.hidden = false;
+                setText(inlineViewerTitle, 'mesh.drawerLive');
+                setText(drawerVideoTitle, 'mesh.drawerLive');
+            }
+            roomReceiver.push(meta, data);
+        });
+        socket.on('room:ended', () => {
+            roomActive = false;
+            roomParticipants = [];
+            stopRoomReceiver();
+            renderSidePanel();
         });
 
         socket.on('webrtc:offer', (payload) => {
@@ -576,19 +688,38 @@
             showPane('broadcast');
             setupBroadcastUI();
         });
+
+        btnCurrentBroadcasts.addEventListener('click', openBroadcastsDrawer);
+        btnCloseDrawer.addEventListener('click', () => { broadcastsDrawer.hidden = true; });
+        broadcastsDrawer.addEventListener('click', (event) => {
+            if (event.target === broadcastsDrawer) broadcastsDrawer.hidden = true;
+        });
+        btnDrawerFullscreen.addEventListener('click', () => {
+            if (!drawerVideoBox.hidden) drawerVideoBox.requestFullscreen?.().catch(() => {});
+            else if (!inlineViewerCard.hidden) inlineVideoBox.requestFullscreen?.().catch(() => {});
+            else if (!viewerCard.hidden) viewerCard.requestFullscreen?.().catch(() => {});
+        });
+        btnDrawerCast.addEventListener('click', presentOnDisplay);
+        btnInlineFullscreen.addEventListener('click', () => inlineVideoBox.requestFullscreen?.().catch(() => {}));
+        btnInlineCast.addEventListener('click', presentOnDisplay);
     }
 
     function openLiveView() {
         liveContainer.hidden = false;
         btnViewLive.hidden = true;
         // Show waiting card if broadcast not yet started
-        if (!remoteVideo.srcObject && !inPC) {
+        if (!remoteVideo.srcObject && !inPC && !roomReceiver) {
             inlineWaitingCard.hidden = false;
             inlineViewerCard.hidden = true;
             waitingText.textContent = t('recv.placeholder');
         }
-        // If broadcast is already active, show viewer card
-        if (remoteVideo.srcObject) {
+        // A private broadcast or the session's single public broadcast can both be shown.
+        if (roomReceiver) {
+            inlineViewerCard.hidden = false;
+            inlineWaitingCard.hidden = true;
+            inlineRemoteVideo.srcObject = roomReceiver.stream;
+            setText(inlineViewerTitle, 'mesh.drawerLive');
+        } else if (remoteVideo.srcObject) {
             inlineViewerCard.hidden = false;
             inlineWaitingCard.hidden = true;
             inlineRemoteVideo.srcObject = remoteVideo.srcObject;
@@ -605,6 +736,101 @@
                 inlineRemoteVideo.srcObject = remoteVideo.srcObject;
             }
         }
+    }
+
+    function stopRoomReceiver() {
+        if (roomReceiver) roomReceiver.stop();
+        roomReceiver = null;
+        inlineRemoteVideo.srcObject = null;
+        drawerVideo.srcObject = null;
+        drawerVideoBox.hidden = true;
+        inlineViewerCard.hidden = true;
+        inlineWaitingCard.hidden = false;
+    }
+
+    // One list, two meanings: live sources when several people send to this device,
+    // viewer names when this device sends one public broadcast to everybody.
+    function sideEntries() {
+        if (broadcastMode === 'single') {
+            return roomParticipants
+                .filter((person) => !person.isOwner)
+                .map((person) => ({ id: person.id, name: person.name, live: false }));
+        }
+        return (sessionState && sessionState.students ? sessionState.students : [])
+            .filter((student) => student.id !== myStudentId)
+            .map((student) => ({ id: student.id, name: student.title, live: Boolean(student.isSharing && !student.isPaused) }));
+    }
+
+    function renderSidePanel() {
+        if (!sessionSidePanel || !sessionSideList) return;
+        sessionSidePanel.hidden = !sessionCode;
+        setText(sessionSideHeading, 'mesh.sideHeading');
+        const entries = sideEntries();
+        sessionSideEmpty.hidden = entries.length > 0;
+        if (drawerEmpty) drawerEmpty.hidden = entries.length > 0;
+        sessionSideList.replaceChildren(...entries.map((entry) => {
+            const li = document.createElement('li');
+            li.className = 'session-item';
+            const name = document.createElement('span');
+            name.className = 'name';
+            name.textContent = entry.name;
+            const tag = document.createElement('span');
+            tag.className = `tag${entry.live ? ' live' : ''}`;
+            setText(tag, entry.live ? 'mesh.sideLive' : 'mesh.sideWaiting');
+            li.append(name, tag);
+            return li;
+        }));
+        if (!broadcastsDrawer || broadcastsDrawer.hidden) return;
+        drawerList.replaceChildren(...entries.map((entry) => {
+            const li = document.createElement('li');
+            li.className = 'drawer-item';
+            const name = document.createElement('span');
+            name.className = 'name';
+            name.textContent = entry.name;
+            const tag = document.createElement('span');
+            tag.className = `tag${entry.live ? ' live' : ''}`;
+            setText(tag, entry.live ? 'mesh.drawerLive' : 'mesh.sideWaiting');
+            li.append(name, tag);
+            if (broadcastMode === 'many' && entry.live) {
+                const view = document.createElement('button');
+                view.type = 'button';
+                view.className = 'btn-secondary small';
+                setText(view, 'mesh.drawerView');
+                view.addEventListener('click', () => {
+                    if (!socket || !socket.connected) return;
+                    socket.emit('host:select', { studentId: entry.id });
+                    openLiveView();
+                    broadcastsDrawer.hidden = true;
+                });
+                li.append(view);
+            }
+            return li;
+        }));
+    }
+
+    function openBroadcastsDrawer() {
+        renderSidePanel();
+        broadcastsDrawer.hidden = false;
+        if (broadcastMode === 'single' && roomReceiver) {
+            drawerVideoBox.hidden = false;
+            drawerVideo.srcObject = roomReceiver.stream;
+        } else if (remoteVideo.srcObject) {
+            drawerVideoBox.hidden = false;
+            drawerVideo.srcObject = remoteVideo.srcObject;
+        } else {
+            drawerVideoBox.hidden = true;
+        }
+    }
+
+    async function presentOnDisplay() {
+        if (!hasBridge) return;
+        // The projector should show the picture, not the form: reveal the live view
+        // before the window is moved to the second display.
+        broadcastsDrawer.hidden = true;
+        openLiveView();
+        try { await api.openPresentationSettings(); } catch (error) { /* optional on other systems */ }
+        const result = await api.presentOnDisplay();
+        if (result && result.ok) setStatus(meshCreateStatus, 'pub.opened', 'ok');
     }
 
     function setupRelayUI() {
@@ -842,7 +1068,8 @@
 
     // ---------- Boot ----------
     I18n.apply(document);
-    bindSegmented(meshNetworkMode);
+    meshUnlimited.disabled = broadcastMode !== 'single';
+    setText(meshKindHint, 'mesh.kindManyHint');
     bindPageControls();
     showPane('welcome');
 

@@ -232,3 +232,33 @@ test('the host has a way to watch the broadcasts sent through their link', () =>
     assert.match(app, /socket\.on\('webrtc:offer'/);
     assert.match(app, /host:answer', \{ studentId: incomingStudentId/);
 });
+
+test('the create-link page manages one broadcast with names, fullscreen and display output', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
+    const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'app.js'), 'utf8');
+    const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+    const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
+    const room = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'room.js'), 'utf8');
+    for (const id of [
+        'meshBroadcastKind', 'meshUnlimited', 'btnCurrentBroadcasts', 'sessionSideList',
+        'btnInlineFullscreen', 'btnInlineCast', 'btnDrawerFullscreen', 'btnDrawerCast'
+    ]) assert.match(html, new RegExp(`id="${id}"`), `${id} exists`);
+    assert.match(app, /broadcastMode,/);
+    assert.match(app, /publicMaxViewers/);
+    assert.match(app, /room:participants/);
+    assert.match(app, /api\.presentOnDisplay/);
+    assert.match(main, /display:present-settings/);
+    assert.match(main, /display:present/);
+    assert.match(preload, /presentOnDisplay/);
+    assert.match(room, /name: params\.get\('name'\)/); // the join name reaches the room
+});
+
+test('the Windows shortcut and installer use the generated application icon', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+    const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+    assert.equal(pkg.build.win.icon, 'build/icon.ico');
+    for (const file of ['build/icon.ico', 'build/icon.png', 'renderer/app-icon.png']) {
+        assert.ok(fs.existsSync(path.join(__dirname, '..', file)), `${file} exists`);
+    }
+    assert.match(main, /renderer', 'app-icon\.png'/);
+});

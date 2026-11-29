@@ -12,6 +12,7 @@ const {
     desktopCapturer,
     nativeImage,
     screen,
+    shell,
     dialog
 } = require('electron');
 
@@ -247,6 +248,12 @@ function isAppWindow(webContents) {
 }
 
 function createAppIcon() {
+    // The same designed icon is used for the window, tray and installer. Keep the
+    // generated fallback for development builds where the asset is not present.
+    try {
+        const file = path.join(__dirname, 'renderer', 'app-icon.png');
+        if (fs.existsSync(file)) return nativeImage.createFromPath(file).resize({ width: 32, height: 32 });
+    } catch (error) { /* fall through to the built-in icon */ }
     const width = 32;
     const height = 32;
     const raw = Buffer.alloc(height * (1 + width * 4));
@@ -553,7 +560,10 @@ function sendRoomOwnerState() {
     sendToRenderer('room:owner-state', { active: Boolean(roomOwnerWindow && !roomOwnerWindow.isDestroyed()) });
 }
 
-const ROOM_QUERY_KEYS = ['role', 'lang', 'host', 'port', 'web', 'code', 'token', 'mode', 'name', 'title', 'duration'];
+const ROOM_QUERY_KEYS = [
+    'role', 'lang', 'host', 'port', 'web', 'code', 'token', 'mode', 'name', 'title', 'duration',
+    'password', 'fromSession', 'publicMaxViewers'
+];
 
 ipcMain.handle('room:open', (event, params = {}) => {
     if (!mainWindow || event.sender !== mainWindow.webContents) return { ok: false, error: 'host-only' };
@@ -605,6 +615,29 @@ ipcMain.handle('room:open', (event, params = {}) => {
     sendRoomOwnerState();
     updateNotificationGuard();
     return { ok: true };
+});
+
+// Move the live broadcast to the data-show / projector display. Windows handles the
+// wireless connection itself; the app cannot drive Miracast, so it opens the OS
+// projection settings and then places this window on the non-primary screen.
+ipcMain.handle('display:present-settings', () => {
+    if (process.platform !== 'win32') return { ok: false, error: 'unsupported' };
+    return shell.openExternal('ms-settings:project')
+        .then(() => ({ ok: true }))
+        .catch(() => shell.openExternal('ms-settings:display').then(() => ({ ok: true })).catch(() => ({ ok: false })));
+});
+
+ipcMain.handle('display:present', (event) => {
+    if (!isAppWindow(event.sender)) return { ok: false, error: 'host-only' };
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win.isDestroyed()) return { ok: false, error: 'no-window' };
+    const displays = screen.getAllDisplays();
+    const external = displays.find((display) => display.id !== screen.getPrimaryDisplay().id);
+    const target = external || screen.getPrimaryDisplay();
+    win.setBounds({ x: target.bounds.x, y: target.bounds.y, width: target.bounds.width, height: target.bounds.height });
+    win.setFullScreen(true);
+    win.focus();
+    return { ok: true, external: Boolean(external) };
 });
 
 // ---------- settings (kept in the user's app-data folder) ----------

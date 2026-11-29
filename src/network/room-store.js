@@ -60,6 +60,7 @@ function createRoomStore({ now = Date.now } = {}) {
             token: room.token,
             link: room.link,
             reachability: room.reachability,
+            maxViewers: room.maxViewers,
             expiresAt: room.expiresAt,
             participants: participants(),
             comments: room.comments.slice()
@@ -70,10 +71,17 @@ function createRoomStore({ now = Date.now } = {}) {
         return Boolean(room && room.expiresAt && now() >= room.expiresAt);
     }
 
-    function create({ code, title, networkMode, token, link = '', reachability = 'lan', durationMinutes, ownerName }) {
+    function create({
+        code, title, networkMode, token, link = '', reachability = 'lan', durationMinutes, ownerName,
+        password = '', maxViewers = MAX_VIEWERS
+    }) {
         const duration = normalizeDurationMinutes(durationMinutes);
+        // 0 is the explicit "unlimited viewers" choice made by the session owner.
+        const viewerLimit = Number(maxViewers) === 0 ? 0 : Math.min(Math.max(Number(maxViewers) || MAX_VIEWERS, 1), 2000);
         room = {
             code: normalizeCode(code),
+            password: typeof password === 'string' ? password : '',
+            maxViewers: viewerLimit,
             title: normalizeTitle(title, 'Lab show'),
             networkMode: networkMode === 'global' ? 'global' : 'local',
             token: typeof token === 'string' ? token : '',
@@ -95,13 +103,14 @@ function createRoomStore({ now = Date.now } = {}) {
         room = null;
     }
 
-    function join({ code, token, name, socketId }) {
+    function join({ code, token, name, socketId, password = '' }) {
         if (!room || isExpired()) return { ok: false, error: 'no-room' };
         if (normalizeCode(code) !== room.code) return { ok: false, error: 'bad-code' };
         if (typeof token !== 'string' || !constantTimeEqual(room.token, token)) return { ok: false, error: 'bad-token' };
+        if (room.password && !constantTimeEqual(room.password, String(password))) return { ok: false, error: 'bad-password' };
         const existing = viewerBySocket(socketId);
         if (existing) return { ok: true, viewer: existing };
-        if (room.viewers.size >= MAX_VIEWERS) return { ok: false, error: 'room-full' };
+        if (room.maxViewers && room.viewers.size >= room.maxViewers) return { ok: false, error: 'room-full' };
         const id = `v${String(room.nextNumber++).padStart(3, '0')}`;
         const viewer = { id, socketId, name: normalizeTitle(name, `Viewer ${id.slice(1)}`), micOn: false };
         room.viewers.set(id, viewer);

@@ -380,6 +380,9 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
         store.clear();
         closeRelay(sessionRelay);
         sessionRelay = null;
+        // The public broadcast is the same session viewed another way: ending one
+        // ends the other, so no stale broadcast survives its code.
+        if (rooms.room && rooms.room.code === current.code) endRoom('session-ended');
 
         if (hostSocketId) {
             io.to(hostSocketId).emit('session:state', null);
@@ -408,10 +411,21 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
     function emitRoom(event, payload) {
         io.to('room').emit(event, payload);
         if (roomOwnerSocketId) io.to(roomOwnerSocketId).emit(event, payload);
+        // The session owner watches the same public broadcast on the main page.
+        if (hostSocketId) io.to(hostSocketId).emit(event, payload);
     }
 
     function emitParticipants() {
         emitRoom('room:participants', rooms.participants());
+    }
+
+    // The main window watches the public broadcast inline. Give the owner's room
+    // window the same "ws viewer" instruction a remote viewer gives it, so one
+    // encoded picture serves both without opening a second capture.
+    function notifyRoomPreview() {
+        if (!roomOwnerSocketId || !rooms.room || !store.session) return;
+        if (store.session.broadcastMode !== 'single' || rooms.room.code !== store.session.code) return;
+        io.to(roomOwnerSocketId).emit('room:viewer-transport', { viewerId: OWNER_ID, mode: 'ws' });
     }
 
     function endRoom(reason) {
@@ -429,6 +443,10 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
         closeRelay(roomRelay);
         roomRelay = null;
         if (roomOwnerSocketId) io.to(roomOwnerSocketId).emit('room:state', null);
+        if (hostSocketId) {
+            io.to(hostSocketId).emit('room:state', null);
+            io.to(hostSocketId).emit('room:ended', { reason });
+        }
     }
 
     io.on('connection', (socket) => {
@@ -453,8 +471,12 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
 
         on(socket, 'host:create', async (payload, callback) => {
             if (!isHost(socket)) return fail(callback, 'host-only');
-            const { title, durationMinutes, networkMode, username, password, maxViewers, protocolVersion } = payload || {};
+            const {
+                title, durationMinutes, networkMode, username, password, maxViewers,
+                broadcastMode, publicMaxViewers, protocolVersion
+            } = payload || {};
             const global = networkMode === 'global';
+            const single = broadcastMode === 'single';
             const name = String(username || '').trim();
             if (global && name && !USERNAME_PATTERN.test(name)) return fail(callback, 'bad-name');
             if (password && !/^[A-Za-z0-9_-]{4,32}$/.test(password)) return fail(callback, 'bad-password');
@@ -462,10 +484,12 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
 
             const code = await reserveUniqueCode();
             const { endpoint, reachability, webUrl, direct } = await reachFor(global ? 'global' : 'local');
-            const relayToken = global ? generateSessionCode(12) : '';
+            // A public link always needs a bearer token, even on the local network:
+            // the same code/password now opens the public broadcast as well.
+            const relayToken = global || single ? generateSessionCode(12) : '';
             if (global && direct) sessionRelay = await openRelay();
             const globalUrl = buildLink({
-                kind: 'send', mode: global ? 'global' : 'local', code,
+                kind: single ? 'room' : 'send', mode: global ? 'global' : 'local', code,
                 endpoint: linkEndpoint(endpoint, webUrl, global), token: relayToken,
                 username: name, password: password || '', webUrl
             });
@@ -474,7 +498,9 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
                 code, title, durationMinutes, networkMode,
                 username: global ? name : '', password: password || '', relayToken, globalUrl, reachability,
                 protocolVersion: protocolVersion || PROTOCOL_VERSION,
-                maxViewers: maxViewers || 20
+                maxViewers: maxViewers || 20,
+                broadcastMode: single ? 'single' : 'many',
+                publicMaxViewers: single ? (publicMaxViewers === 0 ? 0 : (Number(publicMaxViewers) || 20)) : 20
             });
 
             if (session.expiresAt) {
@@ -496,8 +522,24 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
                 }
             }
 
+            // A single public broadcast is the same session viewed another way: create
+            // its room now so a shared link works before the owner opens the streaming
+            // window. The window reuses this code, password and viewer limit.
+            let publicRoom = null;
+            if (single) {
+                publicRoom = rooms.create({
+                    code, title, networkMode, token: relayToken, link: globalUrl, reachability,
+                    durationMinutes: session.durationMinutes, ownerName: name || 'Host',
+                    password: password || '', maxViewers: session.publicMaxViewers
+                });
+                if (publicRoom.expiresAt) {
+                    roomTimer = setTimeout(() => endRoom('expired'), publicRoom.expiresAt - Date.now());
+                    roomTimer.unref?.();
+                }
+            }
+
             emitState();
-            safeCallback(callback, { ok: true, session: store.serialize() });
+            safeCallback(callback, { ok: true, session: store.serialize(), room: publicRoom });
         });
 
         on(socket, 'host:delete', () => {
@@ -760,6 +802,7 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
             if (!isTrustedLocal(socket, payload && payload.secret)) return fail(callback, 'host-only');
             roomOwnerSocketId = socket.id;
             socket.emit('room:state', rooms.serialize());
+            notifyRoomPreview();
             safeCallback(callback, { ok: true });
         });
 
@@ -788,6 +831,46 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
             safeCallback(callback, { ok: true, room });
         });
 
+        // The public broadcast of a session is created from that session, not as a
+        // second independent code. One password, one code, one owner-controlled limit.
+        on(socket, 'room:create-from-session', (payload, callback) => {
+            if (!isRoomOwner(socket)) return fail(callback, 'host-only');
+            const session = store.session;
+            if (!session || session.broadcastMode !== 'single') return fail(callback, 'no-session');
+            let room = rooms.serialize();
+            if (!room || room.code !== session.code) {
+                endRoom('replaced');
+                let endpoint = '';
+                let webUrl = '';
+                try {
+                    const parsed = new URL(session.globalUrl);
+                    endpoint = parsed.searchParams.get('e') || '';
+                    webUrl = /^https?:\/\//i.test(parsed.origin) ? parsed.origin : '';
+                } catch (error) { /* the session link is generated by this server */ }
+                const link = buildLink({
+                    kind: 'room', mode: session.networkMode, code: session.code,
+                    endpoint, token: session.relayToken, username: session.username,
+                    password: session.password || '', webUrl
+                });
+                room = rooms.create({
+                    code: session.code, title: session.title, networkMode: session.networkMode,
+                    token: session.relayToken, link, reachability: session.reachability,
+                    durationMinutes: session.durationMinutes,
+                    ownerName: session.username || 'Host',
+                    password: session.password || '', maxViewers: session.publicMaxViewers
+                });
+                if (room.expiresAt) {
+                    roomTimer = setTimeout(() => endRoom('expired'), room.expiresAt - Date.now());
+                    roomTimer.unref?.();
+                }
+            }
+            socket.emit('room:state', room);
+            if (hostSocketId) io.to(hostSocketId).emit('room:state', room);
+            emitParticipants();
+            notifyRoomPreview();
+            safeCallback(callback, { ok: true, room });
+        });
+
         on(socket, 'room:end', () => {
             if (isRoomOwner(socket)) endRoom('ended');
         });
@@ -807,9 +890,9 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
 
         // ----- public broadcast: a viewer -----
 
-        on(socket, 'room:join', ({ code, token, name, protocolVersion } = {}, callback) => {
+        on(socket, 'room:join', ({ code, token, name, password, protocolVersion } = {}, callback) => {
             if (!isCompatible(protocolVersion, PROTOCOL_VERSION)) return fail(callback, 'incompatible');
-            const result = rooms.join({ code, token, name, socketId: socket.id });
+            const result = rooms.join({ code, token, name, password, socketId: socket.id });
             if (!result.ok) return fail(callback, result.error);
             socket.join('room');
             const room = rooms.serialize();
@@ -877,12 +960,20 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
                 viewer.needsKey = false;
                 target.emit('room:video', { type: meta.type, ts: meta.ts, codec: meta.codec }, data);
             }
+            // The session owner watches the same broadcast inline on the main page.
+            if (hostSocketId && rooms.room && store.session && store.session.code === rooms.room.code &&
+                store.session.broadcastMode === 'single') {
+                io.to(hostSocketId).emit('room:video', { type: meta.type, ts: meta.ts, codec: meta.codec }, data);
+            }
         });
 
         on(socket, 'room:keyframe', () => {
             if (!allowTraffic(socket.id, 0, 1)) return;
             const viewer = rooms.viewerBySocket(socket.id);
             if (viewer && roomOwnerSocketId) io.to(roomOwnerSocketId).emit('room:keyframe-request', { viewerId: viewer.id });
+            else if (socket.id === hostSocketId && rooms.room && store.session && store.session.code === rooms.room.code) {
+                if (roomOwnerSocketId) io.to(roomOwnerSocketId).emit('room:keyframe-request', { viewerId: OWNER_ID });
+            }
         });
 
         on(socket, 'room:audio', (meta, data) => {

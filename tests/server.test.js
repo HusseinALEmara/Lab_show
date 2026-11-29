@@ -468,6 +468,62 @@ test('room: only this computer\'s window with the secret can own a public broadc
     }
 });
 
+test('one session is the same entity as its single public broadcast', async () => {
+    const ctx = await startNode();
+    try {
+        const hostSocket = await ctx.open();
+        assert.deepEqual(await ask(hostSocket, 'host:register', { secret: ctx.info.hostSecret }), { ok: true });
+        const created = await ask(hostSocket, 'host:create', {
+            title: 'Shared lab', durationMinutes: 60, networkMode: 'local',
+            username: 'Host', password: 'PASS1234', maxViewers: 20,
+            broadcastMode: 'single', publicMaxViewers: 0, protocolVersion: 3
+        }, 10000);
+        assert.equal(created.ok, true, created.message);
+        assert.equal(created.session.broadcastMode, 'single');
+        assert.equal(created.session.publicMaxViewers, 0);
+        assert.equal(created.room.code, created.session.code, 'one code for both views');
+        assert.equal(created.room.maxViewers, 0, 'unlimited public viewers are honoured');
+
+        const link = new URL(created.session.globalUrl);
+        assert.equal(link.searchParams.get('k'), 'r');
+        assert.equal(link.searchParams.get('p'), 'PASS1234');
+        const code = link.searchParams.get('c');
+        const token = link.searchParams.get('t');
+
+        const stranger = await ctx.open();
+        assert.equal((await ask(stranger, 'room:join', {
+            code, token, password: 'WRONG1234', name: 'Omar', protocolVersion: 3
+        })).error, 'bad-password', 'the public broadcast checks the session password');
+
+        const namesSeen = nextEvent(hostSocket, 'room:participants');
+        const watcher = await ctx.open();
+        const joined = await ask(watcher, 'room:join', {
+            code, token, password: 'PASS1234', name: 'Sara', protocolVersion: 3
+        });
+        assert.equal(joined.ok, true, joined.message);
+        assert.deepEqual((await namesSeen).map((person) => person.name), ['Host', 'Sara'],
+            'the name entered on the join page is shown to the owner');
+
+        const owner = await ctx.open();
+        assert.deepEqual(await ask(owner, 'room:owner', { secret: ctx.info.hostSecret }), { ok: true });
+        const reused = await ask(owner, 'room:create-from-session', {}, 10000);
+        assert.equal(reused.ok, true, reused.message);
+        assert.equal(reused.room.code, created.session.code, 'opening the broadcast window reuses, not replaces, the code');
+        assert.equal(reused.room.maxViewers, 0);
+
+        const endedOnWatcher = nextEvent(watcher, 'room:ended');
+        const endedOnHost = nextEvent(hostSocket, 'room:ended');
+        hostSocket.emit('host:delete');
+        assert.equal((await endedOnWatcher).reason, 'session-ended');
+        assert.equal((await endedOnHost).reason, 'session-ended');
+        assert.equal((await ask(stranger, 'room:join', {
+            code, token, password: 'PASS1234', name: 'Late', protocolVersion: 3
+        })).error, 'no-room');
+    } finally {
+        await ctx.close();
+    }
+});
+
 test('room: code and link, joining, participants and comments for everyone', async () => {
     const ctx = await startNode();
     try {

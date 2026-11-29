@@ -30,6 +30,24 @@ test('the room has a viewer limit', () => {
     assert.equal(store.join({ code: 'ABCDEFGHJKLM', token: 'TOKENTOKEN22', socketId: 'late' }).error, 'room-full');
 });
 
+test('the merged public broadcast keeps the session password and can be unlimited', () => {
+    const store = createRoomStore();
+    const created = store.create({
+        code: 'ABCDEFGHJKLM', token: 'TOKENTOKEN22', title: 'Lab', networkMode: 'local',
+        ownerName: 'Host', password: 'PASS1234', maxViewers: 0
+    });
+    assert.equal(created.maxViewers, 0);
+    assert.equal(store.join({
+        code: 'ABCDEFGHJKLM', token: 'TOKENTOKEN22', password: 'WRONG1234', name: 'Omar', socketId: 'a'
+    }).error, 'bad-password');
+    for (let i = 0; i < MAX_VIEWERS * 2; i++) {
+        assert.equal(store.join({
+            code: 'ABCDEFGHJKLM', token: 'TOKENTOKEN22', password: 'PASS1234', socketId: `v${i}`
+        }).ok, true, `viewer ${i} is accepted`);
+    }
+    assert.equal(store.viewers().length, MAX_VIEWERS * 2, 'no hidden viewer cap remains');
+});
+
 test('comments: cleaned, bounded, named, and rate limited per sender', () => {
     let clock = 0;
     const store = room(() => clock);

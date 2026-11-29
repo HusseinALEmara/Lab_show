@@ -417,12 +417,16 @@
                 if (error || !response || !response.ok) return setStatus(I18n.errorKey(response, 'room.joinFailed'), 'err');
                 if (created) return;
                 created = true;
-                socket.timeout(15000).emit('room:create', {
+                const createPayload = {
                     title: params.get('title'),
                     networkMode: mode,
                     durationMinutes: Number(params.get('duration')) || 180,
                     ownerName: params.get('name')
-                }, (createError, reply) => {
+                };
+                // When this window belongs to a link already created on the main page,
+                // reuse that code, password and limit instead of making a second room.
+                const event = params.get('fromSession') === '1' ? 'room:create-from-session' : 'room:create';
+                socket.timeout(15000).emit(event, createPayload, (createError, reply) => {
                     if (createError || !reply || !reply.ok) {
                         return setStatus(I18n.errorKey(reply, 'room.joinFailed'), 'err');
                     }
@@ -584,6 +588,7 @@
                 code: params.get('code'),
                 token: params.get('token'),
                 name: params.get('name'),
+                password: params.get('password') || '',
                 protocolVersion: window.LabShowProtocol ? window.LabShowProtocol.PROTOCOL_VERSION : undefined
             }, (error, response) => {
                 if (error || !response || !response.ok) {

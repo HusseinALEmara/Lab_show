@@ -55,6 +55,10 @@ function createSessionStore({ now = Date.now } = {}) {
             selectedStudentId: session.selectedStudentId,
             broadcasterId: session.broadcasterId,
             maxViewers: session.maxViewers,
+            // A single public broadcast and many private broadcasts are two views of
+            // the same session: the same code, password and owner decide both.
+            broadcastMode: session.broadcastMode,
+            publicMaxViewers: session.publicMaxViewers,
             students: Array.from(session.students.values(), (student) => ({
                 id: student.id,
                 title: student.title,
@@ -74,10 +78,14 @@ function createSessionStore({ now = Date.now } = {}) {
     }
 
     function create({
-        code, title, durationMinutes, networkMode, username, password, relayToken, globalUrl, protocolVersion, reachability = 'lan', maxViewers = MAX_VIEWERS_DEFAULT
+        code, title, durationMinutes, networkMode, username, password, relayToken, globalUrl, protocolVersion, reachability = 'lan',
+        maxViewers = MAX_VIEWERS_DEFAULT, broadcastMode = 'many', publicMaxViewers = 0
     }) {
         const duration = normalizeDurationMinutes(durationMinutes);
         const viewersLimit = Math.min(Math.max(Number(maxViewers) || MAX_VIEWERS_DEFAULT, 1), MAX_VIEWERS_ABSOLUTE);
+        // 0 means no limit for the single public broadcast; private members still
+        // use the bounded direct-viewer count above.
+        const publicLimit = Number(publicMaxViewers) === 0 ? 0 : Math.min(Math.max(Number(publicMaxViewers) || 20, 1), 1000);
         session = {
             code: normalizeCode(code),
             title: normalizeTitle(title, 'جلسة البث'),
@@ -92,6 +100,8 @@ function createSessionStore({ now = Date.now } = {}) {
             expiresAt: duration ? now() + duration * 60 * 1000 : null,
             broadcasterId: null,
             maxViewers: viewersLimit,
+            broadcastMode: broadcastMode === 'single' ? 'single' : 'many',
+            publicMaxViewers: publicLimit,
             students: new Map(),
             nextNumber: 1,
             selectedStudentId: null

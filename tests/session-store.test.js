@@ -115,6 +115,22 @@ test('a session never accepts more than the promised 20 direct viewers', () => {
     assert.equal(store.join({ code: 'ABCDEFGHJKLM', socketId: 'extra' }).reason, 'session-full');
 });
 
+test('a single public broadcast is recorded on the session, with its own limit', () => {
+    const store = createSessionStore();
+    const state = store.create({
+        code: 'ABCDEFGHJKLM', password: 'PASS1234', broadcastMode: 'single', publicMaxViewers: 0
+    });
+    assert.equal(state.broadcastMode, 'single');
+    assert.equal(state.publicMaxViewers, 0);
+    assert.equal(state.password, 'PASS1234', 'one password serves both broadcast layouts');
+    assert.equal(store.serialize().broadcastMode, 'single');
+
+    const many = createSessionStore();
+    const other = many.create({ code: 'ABCDEFGHJKLM', broadcastMode: 'other', publicMaxViewers: 7 });
+    assert.equal(other.broadcastMode, 'many', 'an unknown layout falls back safely');
+    assert.equal(other.publicMaxViewers, 7);
+});
+
 test('joining never grants the presenter role; starting a share promotes one device', () => {
     const store = createSessionStore();
     store.create({ code: 'ABCDEFGHJKLM' });
