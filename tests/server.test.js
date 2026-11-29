@@ -524,6 +524,61 @@ test('one session is the same entity as its single public broadcast', async () =
     }
 });
 
+test('a global public broadcast carries microphone state and audio in both directions', async (t) => {
+    const ctx = await startNodeWith(async () => ({ reachable: false, reason: 'upnp-unavailable' }));
+    try {
+        const { owner, room } = await ownerWithRoom(ctx, {
+            title: 'Global conversation', networkMode: 'global', ownerName: 'Host', durationMinutes: 60
+        });
+        const listener = await viewer(ctx, room, 'Sara');
+
+        const micSeen = new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('microphone state was not shared')), 3000);
+            function handler(list) {
+                const person = Array.isArray(list) && list.find((entry) => entry.id === listener.id);
+                if (!person || !person.micOn) return;
+                clearTimeout(timer);
+                owner.off('room:participants', handler);
+                resolve(list);
+            }
+            owner.on('room:participants', handler);
+        });
+        listener.socket.emit('room:mic', { on: true });
+        const people = await micSeen;
+        assert.equal(people.find((person) => person.id === listener.id).micOn, true);
+
+        const fromListener = new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('no room:audio at the owner')), 3000);
+            owner.once('room:audio', (meta, data) => {
+                clearTimeout(timer);
+                resolve({ meta, data });
+            });
+        });
+        const uplink = Buffer.from([1, 2, 3, 4, 5]);
+        const sentAt = Date.now();
+        listener.socket.emit('room:audio', { type: 'audio', ts: 1000, sr: 48000, ch: 1 }, uplink);
+        const incoming = await fromListener;
+        assert.equal(incoming.meta.from, listener.id);
+        assert.deepEqual(Buffer.from(incoming.data), uplink);
+
+        const fromOwner = new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('no room:audio at the viewer')), 3000);
+            listener.socket.once('room:audio', (meta, data) => {
+                clearTimeout(timer);
+                resolve({ meta, data });
+            });
+        });
+        const downlink = Buffer.from([9, 8, 7, 6]);
+        owner.emit('room:audio-to', { type: 'audio', ts: 2000, sr: 48000, ch: 1, to: listener.id }, downlink);
+        const outgoing = await fromOwner;
+        assert.equal(outgoing.meta.from, 'owner');
+        assert.deepEqual(Buffer.from(outgoing.data), downlink);
+        t.diagnostic(`local global-room audio relay round trip: ${Date.now() - sentAt} ms`);
+    } finally {
+        await ctx.close();
+    }
+});
+
 test('room: code and link, joining, participants and comments for everyone', async () => {
     const ctx = await startNode();
     try {
