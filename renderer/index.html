@@ -66,20 +66,12 @@
                     </div>
                     <div class="field">
                         <label class="field-label" for="meshMaxViewers" data-i18n="mesh.maxViewers"></label>
-                        <input id="meshMaxViewers" class="title-input ltr" type="number" min="1" max="20" step="1"
+                        <input id="meshMaxViewers" class="title-input ltr" type="number" min="1" max="1000" step="1"
                             value="20" inputmode="numeric" />
                         <label class="settings-toggle" id="meshUnlimitedWrap">
                             <input id="meshUnlimited" type="checkbox" />
                             <span data-i18n="mesh.unlimited"></span>
                         </label>
-                    </div>
-                </div>
-
-                <div class="field">
-                    <span class="field-label" data-i18n="mesh.networkMode"></span>
-                    <div class="segmented" id="meshNetworkMode" role="group">
-                        <button type="button" data-mode="local" class="active" data-i18n="mesh.modeLocal"></button>
-                        <button type="button" data-mode="global" data-i18n="mesh.modeGlobal"></button>
                     </div>
                 </div>
 
@@ -90,6 +82,14 @@
                         <button type="button" data-kind="single" data-i18n="mesh.kindSingle"></button>
                     </div>
                     <p class="hint" id="meshKindHint" data-i18n="mesh.kindManyHint"></p>
+                </div>
+
+                <div class="field">
+                    <span class="field-label" data-i18n="mesh.networkMode"></span>
+                    <div class="segmented" id="meshNetworkMode" role="group">
+                        <button type="button" data-mode="local" class="active" data-i18n="mesh.modeLocal"></button>
+                        <button type="button" data-mode="global" data-i18n="mesh.modeGlobal"></button>
+                    </div>
                 </div>
 
                 <div class="field">

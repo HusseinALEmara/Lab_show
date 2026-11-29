@@ -139,7 +139,7 @@
     let roomReceiver = null;
     let sessionBroadcasterId = null;
     let controlAllowed = false;
-    let isFullscreen = false;
+    let presenting = false;
 
     const WsMedia = window.LabShowWsMedia;
     const QualityApi = window.AdaptiveQuality;
@@ -227,8 +227,9 @@
     bindSegmented(meshNetworkMode);
     bindSegmented(meshBroadcastKind, 'kind', (kind) => {
         broadcastMode = kind === 'single' ? 'single' : 'many';
-        meshUnlimited.disabled = broadcastMode !== 'single';
-        if (broadcastMode !== 'single') meshUnlimited.checked = false;
+        // The viewer limit is a property of the broadcast, not of the layout:
+        // typing a number or ticking the public box works in both layouts.
+        meshUnlimited.disabled = false;
         meshMaxViewers.disabled = meshUnlimited.checked;
         setText(meshKindHint, broadcastMode === 'single' ? 'mesh.kindSingleHint' : 'mesh.kindManyHint');
         setText(sessionSideHeading, 'mesh.sideHeading');
@@ -694,14 +695,10 @@
         broadcastsDrawer.addEventListener('click', (event) => {
             if (event.target === broadcastsDrawer) broadcastsDrawer.hidden = true;
         });
-        btnDrawerFullscreen.addEventListener('click', () => {
-            if (!drawerVideoBox.hidden) drawerVideoBox.requestFullscreen?.().catch(() => {});
-            else if (!inlineViewerCard.hidden) inlineVideoBox.requestFullscreen?.().catch(() => {});
-            else if (!viewerCard.hidden) viewerCard.requestFullscreen?.().catch(() => {});
-        });
-        btnDrawerCast.addEventListener('click', presentOnDisplay);
-        btnInlineFullscreen.addEventListener('click', () => inlineVideoBox.requestFullscreen?.().catch(() => {}));
-        btnInlineCast.addEventListener('click', presentOnDisplay);
+        btnDrawerFullscreen.addEventListener('click', togglePresentation);
+        btnDrawerCast.addEventListener('click', togglePresentation);
+        btnInlineFullscreen.addEventListener('click', togglePresentation);
+        btnInlineCast.addEventListener('click', togglePresentation);
     }
 
     function openLiveView() {
@@ -822,15 +819,29 @@
         }
     }
 
-    async function presentOnDisplay() {
-        if (!hasBridge) return;
-        // The projector should show the picture, not the form: reveal the live view
-        // before the window is moved to the second display.
+    function syncPresentationButtons() {
+        const castKey = presenting ? 'video.restore' : 'video.cast';
+        const fullKey = presenting ? 'video.restore' : 'video.full';
+        setText(btnDrawerCast, castKey);
+        setText(btnDrawerFullscreen, fullKey);
+        btnInlineCast.title = t(castKey);
+        btnInlineFullscreen.title = t(fullKey);
+    }
+
+    // One action for both buttons: show the live picture on the presentation
+    // display, or bring the window back. The main process keeps the taskbar and
+    // the window frame visible, so the close button never disappears.
+    async function togglePresentation() {
+        if (!hasBridge || !api.presentOnDisplay) return;
         broadcastsDrawer.hidden = true;
         openLiveView();
-        try { await api.openPresentationSettings(); } catch (error) { /* optional on other systems */ }
-        const result = await api.presentOnDisplay();
-        if (result && result.ok) setStatus(meshCreateStatus, 'pub.opened', 'ok');
+        const result = presenting
+            ? (api.restoreDisplay ? await api.restoreDisplay() : { ok: false })
+            : await api.presentOnDisplay();
+        if (!result || !result.ok) return setStatus(meshCreateStatus, 'err.no-display', 'err');
+        presenting = Boolean(result.presenting);
+        syncPresentationButtons();
+        setStatus(meshCreateStatus, presenting ? 'pub.opened' : 'video.restored', 'ok');
     }
 
     function setupRelayUI() {
@@ -1068,7 +1079,9 @@
 
     // ---------- Boot ----------
     I18n.apply(document);
-    meshUnlimited.disabled = broadcastMode !== 'single';
+    syncPresentationButtons();
+    meshUnlimited.disabled = false;
+    meshMaxViewers.disabled = meshUnlimited.checked;
     setText(meshKindHint, 'mesh.kindManyHint');
     bindPageControls();
     showPane('welcome');

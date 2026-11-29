@@ -19,7 +19,7 @@
         'roomTitle', 'roomMeta', 'livePill', 'stageVideo', 'waitingNote', 'mixAudio',
         'shareCard', 'roomCode', 'copyRoomCode', 'roomLink', 'copyRoomLink', 'roomReach',
         'commentList', 'noComments', 'commentForm', 'commentInput', 'micBtn', 'endBtn',
-        'roomStatus', 'participantsHeading', 'participantList'
+        'btnRoomCast', 'roomStatus', 'participantsHeading', 'participantList'
     ].map((id) => [id, $(id)]));
 
     let hostInfo = null;
@@ -29,6 +29,7 @@
     let micStream = null;
     let micOn = false;
     let ended = false;
+    let roomPresenting = false;
 
     // owner state
     let screenStream = null;
@@ -624,6 +625,17 @@
             if (!ended) setStatus('room.disconnected', 'err');
         });
         join();
+    }
+
+    if (dom.btnRoomCast && api && api.presentOnDisplay) {
+        dom.btnRoomCast.addEventListener('click', async () => {
+            if (!api.restoreDisplay && roomPresenting) return;
+            const result = roomPresenting ? await api.restoreDisplay() : await api.presentOnDisplay();
+            if (!result || !result.ok) return setStatus('err.no-display', 'err');
+            roomPresenting = Boolean(result.presenting);
+            I18n.setText(dom.btnRoomCast, roomPresenting ? 'video.restore' : 'video.cast');
+            setStatus(roomPresenting ? 'pub.opened' : 'video.restored', 'ok');
+        });
     }
 
     dom.endBtn.addEventListener('click', () => (role === 'owner' ? endAsOwner() : leaveAsViewer()));

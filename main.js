@@ -12,7 +12,6 @@ const {
     desktopCapturer,
     nativeImage,
     screen,
-    shell,
     dialog
 } = require('electron');
 
@@ -617,27 +616,50 @@ ipcMain.handle('room:open', (event, params = {}) => {
     return { ok: true };
 });
 
-// Move the live broadcast to the data-show / projector display. Windows handles the
-// wireless connection itself; the app cannot drive Miracast, so it opens the OS
-// projection settings and then places this window on the non-primary screen.
-ipcMain.handle('display:present-settings', () => {
-    if (process.platform !== 'win32') return { ok: false, error: 'unsupported' };
-    return shell.openExternal('ms-settings:project')
-        .then(() => ({ ok: true }))
-        .catch(() => shell.openExternal('ms-settings:display').then(() => ({ ok: true })).catch(() => ({ ok: false })));
-});
+// Put the window that is showing the broadcast onto the presentation display.
+// Work area (not the full display rectangle) keeps the Windows taskbar visible, and
+// the normal frame keeps the close button available. No OS settings page is opened.
+const presentationStates = new Map();
 
 ipcMain.handle('display:present', (event) => {
     if (!isAppWindow(event.sender)) return { ok: false, error: 'host-only' };
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || win.isDestroyed()) return { ok: false, error: 'no-window' };
-    const displays = screen.getAllDisplays();
-    const external = displays.find((display) => display.id !== screen.getPrimaryDisplay().id);
-    const target = external || screen.getPrimaryDisplay();
-    win.setBounds({ x: target.bounds.x, y: target.bounds.y, width: target.bounds.width, height: target.bounds.height });
-    win.setFullScreen(true);
+
+    if (!presentationStates.has(win.id)) {
+        presentationStates.set(win.id, {
+            bounds: win.getBounds(),
+            maximized: win.isMaximized()
+        });
+        win.once('closed', () => presentationStates.delete(win.id));
+    }
+    if (win.isFullScreen()) win.setFullScreen(false);
+    if (win.isMaximized()) win.unmaximize();
+
+    const primary = screen.getPrimaryDisplay();
+    const external = screen.getAllDisplays().find((display) => display.id !== primary.id);
+    const target = external || primary;
+    win.setBounds(target.workArea);
+    win.show();
     win.focus();
-    return { ok: true, external: Boolean(external) };
+    return { ok: true, external: Boolean(external), presenting: true };
+});
+
+ipcMain.handle('display:restore', (event) => {
+    if (!isAppWindow(event.sender)) return { ok: false, error: 'host-only' };
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win.isDestroyed()) return { ok: false, error: 'no-window' };
+
+    const saved = presentationStates.get(win.id);
+    presentationStates.delete(win.id);
+    if (saved) {
+        win.setBounds(saved.bounds);
+        if (saved.maximized) win.maximize();
+    } else {
+        win.setBounds(screen.getPrimaryDisplay().workArea);
+    }
+    win.focus();
+    return { ok: true, presenting: false };
 });
 
 // ---------- settings (kept in the user's app-data folder) ----------

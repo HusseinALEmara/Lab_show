@@ -233,24 +233,36 @@ test('the host has a way to watch the broadcasts sent through their link', () =>
     assert.match(app, /host:answer', \{ studentId: incomingStudentId/);
 });
 
-test('the create-link page manages one broadcast with names, fullscreen and display output', () => {
+test('the create-link page manages one broadcast with a typed limit and a simple display output', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
     const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'app.js'), 'utf8');
     const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
     const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
+    const roomHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'room.html'), 'utf8');
     const room = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'room.js'), 'utf8');
     for (const id of [
         'meshBroadcastKind', 'meshUnlimited', 'btnCurrentBroadcasts', 'sessionSideList',
-        'btnInlineFullscreen', 'btnInlineCast', 'btnDrawerFullscreen', 'btnDrawerCast'
-    ]) assert.match(html, new RegExp(`id="${id}"`), `${id} exists`);
+        'btnInlineFullscreen', 'btnInlineCast', 'btnDrawerFullscreen', 'btnDrawerCast',
+        'btnRoomCast'
+    ]) assert.match(html + roomHtml, new RegExp(`id="${id}"`), `${id} exists`);
+    assert.ok(html.indexOf('id="meshBroadcastKind"') < html.indexOf('id="meshNetworkMode"'),
+        'broadcast layout is chosen before the network type');
+    assert.match(html, /id="meshMaxViewers"[^>]*type="number"|type="number"[^>]*id="meshMaxViewers"/);
+    assert.doesNotMatch(html, /id="meshUnlimited"[^>]*disabled/);
     assert.match(app, /broadcastMode,/);
     assert.match(app, /publicMaxViewers/);
     assert.match(app, /room:participants/);
+    assert.match(app, /togglePresentation/);
     assert.match(app, /api\.presentOnDisplay/);
-    assert.match(main, /display:present-settings/);
+    assert.doesNotMatch(app, /openPresentationSettings/);
     assert.match(main, /display:present/);
+    assert.match(main, /display:restore/);
+    assert.doesNotMatch(main, /display:present-settings/);
+    assert.doesNotMatch(main, /setFullScreen\(true\)/);
     assert.match(preload, /presentOnDisplay/);
+    assert.match(preload, /restoreDisplay/);
     assert.match(room, /name: params\.get\('name'\)/); // the join name reaches the room
+    assert.match(room, /btnRoomCast\.addEventListener/);
 });
 
 test('the Windows shortcut and installer use the generated application icon', () => {
