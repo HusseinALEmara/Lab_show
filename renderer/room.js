@@ -38,8 +38,13 @@
 
     // WebSocket fallback (no direct WebRTC path, e.g. UDP blocked)
     const WsMedia = window.LabShowWsMedia;
-    const DIRECT_TIMEOUT_MS = 8000;
+    const QualityApi = window.AdaptiveQuality;
+    // A direct connection on a LAN is ready in a few hundred milliseconds.
+    // Waiting longer only leaves the viewer staring at a blank tile on networks
+    // that block UDP, where WebRTC never connects at all.
+    const DIRECT_TIMEOUT_MS = 2000;
     let ownerVideoSender = null; // one encoder shared by every WebSocket viewer
+    let ownerQuality = null;
     let viewerWs = null; // { video, audio, ctx, mic }
     let viewerFallbackTimer = null;
 
@@ -273,6 +278,7 @@
         if (ownerVideoSender && !Array.from(peers.values()).some((p) => p.ws)) {
             ownerVideoSender.stop();
             ownerVideoSender = null;
+            if (ownerQuality) { ownerQuality.stop(); ownerQuality = null; }
         }
         applyOwnerBitrates();
     }
@@ -297,18 +303,37 @@
             isBacklogged: WsMedia.backlogOf(socket, 60)
         });
         if (!ownerVideoSender) {
+            const controller = QualityApi && QualityApi.createQualityController
+                ? QualityApi.createQualityController({
+                    mode,
+                    initialBitrate: mode === 'global' ? QualityApi.INITIAL_BITRATE : QualityApi.MAX_BITRATE
+                })
+                : null;
+            const backlog = WsMedia.backlogOf(socket, 60);
             ownerVideoSender = WsMedia.createVideoSender({
                 track: screenStream.getVideoTracks()[0],
                 send: (meta, data) => socket.emit('room:video', meta, data),
-                isBacklogged: WsMedia.backlogOf(socket, 60)
+                isBacklogged: backlog,
+                bitrate: controller ? controller.state.maxBitrate : undefined
             });
+            if (controller && QualityApi.createBacklogAdapter) {
+                ownerQuality = QualityApi.createBacklogAdapter({
+                    controller,
+                    backlog,
+                    apply: (decision) => { if (ownerVideoSender) ownerVideoSender.setQuality(decision); }
+                });
+                ownerQuality.start();
+            }
         }
         ownerVideoSender.requestKeyframe();
     }
 
     // The owner's upload is shared by every viewer: split a budget between them.
     function applyOwnerBitrates() {
-        const each = Math.max(300000, Math.min(3000000, Math.floor(12000000 / Math.max(1, peers.size))));
+        // A ceiling, not a reservation: WebRTC's congestion control decides the
+        // actual rate. The old 3 Mbps cap kept 1080p at 60 fps from ever reaching
+        // a useful quality on a fast LAN.
+        const each = Math.max(300000, Math.min(8000000, Math.floor(24000000 / Math.max(1, peers.size))));
         for (const { pc } of peers.values()) {
             if (!pc) continue;
             const sender = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
@@ -357,6 +382,8 @@
         ended = true;
         if (socket) socket.emit('room:end');
         for (const id of Array.from(peers.keys())) ownerRemoveViewer(id);
+        if (ownerQuality) { ownerQuality.stop(); ownerQuality = null; }
+        if (ownerVideoSender) { ownerVideoSender.stop(); ownerVideoSender = null; }
         if (screenStream) screenStream.getTracks().forEach((track) => track.stop());
         if (micStream) micStream.getTracks().forEach((track) => track.stop());
         setTimeout(() => window.close(), 150);
@@ -367,7 +394,7 @@
         setStatus('room.creating');
         try {
             screenStream = await navigator.mediaDevices.getDisplayMedia({
-                video: { frameRate: { ideal: 30, max: 30 }, width: { max: 1920 }, height: { max: 1080 } },
+                video: { frameRate: { ideal: 60, max: 60 }, width: { ideal: 1920, max: 1920 }, height: { ideal: 1080, max: 1080 } },
                 audio: false
             });
         } catch (error) {
@@ -484,9 +511,11 @@
                     if (viewerPc !== pc) return;
                     if (pc.connectionState === 'failed') viewerUseWebSocket();
                     else if (pc.connectionState === 'disconnected') {
+                        // Do not leave the viewer without a picture for ten seconds:
+                        // a short grace period is enough, the WebSocket path is reliable.
                         setTimeout(() => {
                             if (viewerPc === pc && pc.connectionState !== 'connected') viewerUseWebSocket();
-                        }, 10000);
+                        }, 3000);
                     }
                 };
                 await viewerPc.setRemoteDescription(data.sdp);

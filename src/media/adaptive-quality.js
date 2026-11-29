@@ -55,8 +55,39 @@ function createQualityController({
     return { update, get state() { return { maxBitrate: bitrate, scaleResolutionDownBy: scale }; } };
 }
 
+// The WebSocket path has no RTCP: its real congestion signal is the sender's growing
+// write queue. A backlogged tick is reported as loss; a clear window reports enough
+// spare bandwidth to probe upwards. The controller itself rate-limits decisions.
+// sample() is exposed so the behaviour can be tested without waiting for a timer.
+function createBacklogAdapter({ controller, backlog, apply, every = 1000 } = {}) {
+    if (!controller || typeof backlog !== 'function' || typeof apply !== 'function') {
+        return { sample() {}, start() { return this; }, stop() {}, get running() { return false; } };
+    }
+    function sample(isBacklogged) {
+        const result = controller.update({
+            lossRatio: isBacklogged ? 1 : 0,
+            availableBitrate: isBacklogged ? 0 : Math.min(controller.state.maxBitrate * 1.7, MAX_BITRATE)
+        });
+        if (result.changed) apply(result);
+        return result;
+    }
+    let timer = null;
+    return {
+        sample,
+        start() {
+            if (!timer) timer = setInterval(() => sample(backlog()), every);
+            return this;
+        },
+        stop() {
+            if (timer) { clearInterval(timer); timer = null; }
+        },
+        get running() { return Boolean(timer); }
+    };
+}
+
 const qualityApi = {
     createQualityController,
+    createBacklogAdapter,
     WINDOW_MS, MIN_BITRATE, MAX_BITRATE, INITIAL_BITRATE
 };
 

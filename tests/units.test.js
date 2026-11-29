@@ -7,7 +7,7 @@ const fields = require('../src/config/session-fields');
 const { isAllowedControlKey, CONTROL_KEYS } = require('../src/security/keyboard-controls');
 const lifecycle = require('../src/config/app-lifecycle');
 const protocol = require('../src/config/protocol');
-const { createQualityController, MIN_BITRATE, MAX_BITRATE, INITIAL_BITRATE } = require('../src/media/adaptive-quality');
+const { createQualityController, createBacklogAdapter, MIN_BITRATE, MAX_BITRATE, INITIAL_BITRATE } = require('../src/media/adaptive-quality');
 const { safeResolve, ROOT } = require('../tools/preview-server');
 
 test('generated session codes are 12 characters from the unambiguous alphabet', () => {
@@ -98,6 +98,112 @@ test('adaptive quality never changes more than once per 3-second window', () => 
         if (q.update({ lossRatio: 0.5 }).changed) changes++;
     }
     assert.ok(changes <= 1, `changed ${changes} times in 5 seconds`);
+});
+
+test('backlog adapter lowers quality under congestion and restores it when clear', () => {
+    let clock = 0;
+    const q = createQualityController({ now: () => clock });
+    const applied = [];
+    let backlogged = false;
+    const adapter = createBacklogAdapter({
+        controller: q,
+        backlog: () => backlogged,
+        apply: (decision) => applied.push(decision)
+    });
+    const tick = (count) => {
+        for (let i = 0; i < count; i++) {
+            clock += 1000;
+            adapter.sample(backlogged);
+        }
+    };
+    assert.equal(adapter.running, false, 'manual sampling must not leave a timer');
+
+    backlogged = true;
+    tick(5);
+    const degraded = q.state.maxBitrate;
+    assert.ok(degraded < INITIAL_BITRATE, `degraded to ${degraded}`);
+    assert.ok(applied.length > 0, 'a change was applied to the encoder');
+
+    backlogged = false;
+    tick(12);
+    assert.ok(q.state.maxBitrate > degraded, 'quality climbed back when the queue cleared');
+    assert.ok(applied.every((d) => d.maxBitrate >= MIN_BITRATE && d.maxBitrate <= MAX_BITRATE));
+    adapter.stop();
+});
+
+test('the screen is captured at 1080p/60 and WebSocket fallback starts within two seconds', () => {
+    const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'app.js'), 'utf8');
+    const room = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'room.js'), 'utf8');
+    const ws = fs.readFileSync(path.join(__dirname, '..', 'src', 'media', 'ws-media.js'), 'utf8');
+    for (const source of [app, room]) {
+        assert.match(source, /frameRate: \{ ideal: 60, max: 60 \}/);
+        assert.match(source, /DIRECT_TIMEOUT_MS = 2000/);
+    }
+    assert.match(ws, /maxWidth = 1920, fps = 60/);
+    assert.match(ws, /captureStream\(60\)/);
+});
+
+test('the WebSocket encoder applies an adaptive decision by reconfiguring once, or rebuilding when the size changes', async () => {
+    const previousWindow = global.window;
+    const previousPerformance = global.performance;
+    global.window = {};
+    let announceConfigure = () => {};
+    const firstConfigure = new Promise((resolve) => { announceConfigure = resolve; });
+    const configs = [];
+    const encoders = [];
+    let delivered = false;
+    global.performance = { now: () => 1000000 };
+    global.MediaStreamTrackProcessor = class {
+        constructor() {
+            this.readable = {
+                getReader: () => ({
+                    read: async () => {
+                        if (delivered) return { done: true };
+                        delivered = true;
+                        return { value: { displayWidth: 1920, displayHeight: 1080, timestamp: 0, close() {} }, done: false };
+                    },
+                    cancel: async () => {}
+                })
+            };
+        }
+    };
+    global.VideoEncoder = class {
+        constructor() { this.state = 'unconfigured'; encoders.push(this); }
+        configure(config) { configs.push(config); this.state = 'configured'; announceConfigure(); }
+        encode() {}
+        close() { this.state = 'closed'; }
+    };
+    global.OffscreenCanvas = class {
+        constructor(width, height) { this.width = width; this.height = height; }
+        getContext() { return { drawImage() {} }; }
+    };
+    global.VideoFrame = class { close() {} };
+    try {
+        require('../src/media/ws-media');
+        const sender = global.window.LabShowWsMedia.createVideoSender({ track: {}, send: () => {} });
+        await firstConfigure;
+        assert.equal(configs[0].width, 1920);
+        assert.equal(configs[0].height, 1080);
+        assert.equal(configs[0].framerate, 60);
+
+        sender.setQuality({ maxBitrate: 2000000, scaleResolutionDownBy: 2 });
+        assert.equal(configs[1].width, 960, 'resolution scales down');
+        assert.equal(configs[1].bitrate, 2000000);
+        assert.equal(encoders[0].state, 'closed', 'the old encoder is released');
+
+        sender.setQuality({ maxBitrate: 3000000, scaleResolutionDownBy: 2 });
+        assert.equal(configs[2].bitrate, 3000000, 'bitrate-only changes reconfigure');
+        assert.equal(configs[2].width, 960);
+        assert.equal(encoders.length, 2, 'no needless encoder rebuild');
+        sender.stop();
+    } finally {
+        global.window = previousWindow;
+        global.performance = previousPerformance;
+        delete global.MediaStreamTrackProcessor;
+        delete global.VideoEncoder;
+        delete global.OffscreenCanvas;
+        delete global.VideoFrame;
+    }
 });
 
 test('preview server only serves files inside the project folder', () => {

@@ -247,18 +247,22 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
 
     // Per-socket ingress budget: media chunks and signaling packets must not be able
     // to flood the host or the viewers by pushing frames as fast as the socket allows.
+    // Video runs at up to 60 fps (with headroom); the owner mixes one 20 ms voice
+    // stream per WebSocket viewer, so audio has its own budget (50 fps x 20 viewers).
     const traffic = new Map();
-    function allowTraffic(socketId, bytes = 0, signals = 0) {
+    function allowTraffic(socketId, bytes = 0, signals = 0, kind = 'video') {
         const now = Date.now();
         let entry = traffic.get(socketId);
         if (!entry || now - entry.start >= 1000) {
-            entry = { start: now, bytes: 0, frames: 0, signals: 0 };
+            entry = { start: now, bytes: 0, frames: 0, audio: 0, signals: 0 };
             traffic.set(socketId, entry);
         }
         entry.bytes += bytes;
-        entry.frames += 1;
         entry.signals += signals;
-        return entry.bytes <= 8 * 1024 * 1024 && entry.frames <= 120 && entry.signals <= 60;
+        if (kind === 'audio') entry.audio += 1;
+        else if (bytes > 0) entry.frames += 1;
+        return entry.bytes <= 8 * 1024 * 1024 && entry.signals <= 60 &&
+            (kind === 'audio' ? entry.audio <= 1100 : entry.frames <= 90);
     }
 
     function isOwnProbe(rinfo) {
@@ -677,7 +681,7 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
         on(socket, 'student:media', (meta, data) => {
             const student = store.findBySocket(socket.id);
             if (!student || !student.isSharing || student.isPaused || !hostSocketId || !isMediaChunk(meta, data)) return;
-            if (!allowTraffic(socket.id, data.byteLength)) return;
+            if (!allowTraffic(socket.id, data.byteLength, 0, meta.type === 'audio' ? 'audio' : 'video')) return;
             io.to(hostSocketId).emit('media:video', { studentId: student.id, type: meta.type, ts: meta.ts, codec: meta.codec }, data);
         });
 
@@ -883,12 +887,12 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
 
         on(socket, 'room:audio', (meta, data) => {
             const viewer = rooms.viewerBySocket(socket.id);
-            if (!viewer || !roomOwnerSocketId || !isMediaChunk(meta, data) || !allowTraffic(socket.id, data.byteLength)) return;
+            if (!viewer || !roomOwnerSocketId || !isMediaChunk(meta, data) || !allowTraffic(socket.id, data.byteLength, 0, 'audio')) return;
             io.to(roomOwnerSocketId).emit('room:audio', { from: viewer.id, ts: meta.ts, sr: meta.sr, ch: meta.ch }, data);
         });
 
         on(socket, 'room:audio-to', (meta, data) => {
-            if (!isRoomOwner(socket) || !meta || !isMediaChunk(meta, data) || !allowTraffic(socket.id, data.byteLength)) return;
+            if (!isRoomOwner(socket) || !meta || !isMediaChunk(meta, data) || !allowTraffic(socket.id, data.byteLength, 0, 'audio')) return;
             const viewer = rooms.get(meta.to);
             if (viewer) io.to(viewer.socketId).emit('room:audio', { from: OWNER_ID, ts: meta.ts, sr: meta.sr, ch: meta.ch }, data);
         });

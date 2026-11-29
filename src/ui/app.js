@@ -96,6 +96,7 @@
     let outStream = null;
     let outPC = null;
     let outWsSender = null;
+    let wsQuality = null;
     let inPC = null;
     let inStream = null;
     let inWsReceiver = null;
@@ -113,7 +114,10 @@
 
     const WsMedia = window.LabShowWsMedia;
     const QualityApi = window.AdaptiveQuality;
-    const DIRECT_TIMEOUT_MS = 8000;
+    // Direct WebRTC on a local network connects in a few hundred milliseconds.
+    // Waiting longer only delays the picture on networks that block UDP, where
+    // ICE never connects at all.
+    const DIRECT_TIMEOUT_MS = 2000;
 
     // ---------- Helpers ----------
     function showPane(name) {
@@ -621,7 +625,7 @@
             btnStartBroadcast.disabled = true;
 
             outStream = await navigator.mediaDevices.getDisplayMedia({
-                video: { frameRate: { ideal: 30, max: 30 }, width: { ideal: 1920, max: 1920 }, height: { ideal: 1080, max: 1080 } },
+                video: { frameRate: { ideal: 60, max: 60 }, width: { ideal: 1920, max: 1920 }, height: { ideal: 1080, max: 1080 } },
                 audio: false
             });
             selfVideo.srcObject = outStream;
@@ -668,6 +672,10 @@
             outPC.close();
             outPC = null;
         }
+        if (wsQuality) {
+            wsQuality.stop();
+            wsQuality = null;
+        }
         if (outWsSender) {
             outWsSender.stop();
             outWsSender = null;
@@ -687,6 +695,15 @@
         const pc = new RTCPeerConnection({ iceServers: iceServersFor(networkMode === 'global') });
         outPC = pc;
         outStream.getTracks().forEach(track => pc.addTrack(track, outStream));
+        // A generous ceiling gives congestion control room for 1080p at 60 fps;
+        // WebRTC still steps down on its own when the path gets busy.
+        const videoSender = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
+        if (videoSender) {
+            const params = videoSender.getParameters();
+            if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+            params.encodings[0].maxBitrate = networkMode === 'global' ? 6000000 : 8000000;
+            videoSender.setParameters(params).catch(() => {});
+        }
 
         pc.onicecandidate = (ev) => {
             if (ev.candidate && socket && socket.connected) {
@@ -701,10 +718,7 @@
             // UDP can be blocked without ever producing a "failed" state. If no
             // direct path is up shortly, start the WebSocket fallback.
             const fallbackTimer = setTimeout(() => {
-                if (outPC === pc && pc.connectionState !== 'connected') {
-                    switchToWebSocket();
-                    if (socket && socket.connected) socket.emit('student:transport', { mode: 'ws' });
-                }
+                if (outPC === pc && pc.connectionState !== 'connected') switchToWebSocket();
             }, DIRECT_TIMEOUT_MS);
             pc.onconnectionstatechange = () => {
                 if (pc.connectionState === 'connected') clearTimeout(fallbackTimer);
@@ -719,12 +733,35 @@
     }
 
     function switchToWebSocket() {
-        if (outWsSender || !outStream) return;
+        if (outWsSender || !outStream || !WsMedia) return;
+        // Keep a single transport: a direct path that connects late would send a
+        // second copy of the video and fight the received stream for the tile.
+        if (outPC) { outPC.close(); outPC = null; }
+        // Start at the best quality on a LAN and at the safer default globally.
+        // From there the socket's send queue drives the bitrate and resolution.
+        const controller = QualityApi && QualityApi.createQualityController
+            ? QualityApi.createQualityController({
+                mode: networkMode,
+                initialBitrate: networkMode === 'global' ? QualityApi.INITIAL_BITRATE : QualityApi.MAX_BITRATE
+            })
+            : null;
+        const backlog = WsMedia.backlogOf(socket);
         outWsSender = WsMedia.createVideoSender({
             track: outStream.getVideoTracks()[0],
             send: (meta, data) => socket && socket.emit('student:media', meta, data),
-            isBacklogged: WsMedia.backlogOf(socket)
+            isBacklogged: backlog,
+            bitrate: controller ? controller.state.maxBitrate : undefined
         });
+        if (controller && QualityApi.createBacklogAdapter) {
+            wsQuality = QualityApi.createBacklogAdapter({
+                controller,
+                backlog,
+                apply: (decision) => { if (outWsSender) outWsSender.setQuality(decision); }
+            });
+            wsQuality.start();
+        }
+        // The host must be told on both fallback paths (timeout and failed ICE).
+        if (socket && socket.connected) socket.emit('student:transport', { mode: 'ws' });
     }
 
     // ---------- Viewer: receive broadcast ----------

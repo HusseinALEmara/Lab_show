@@ -18,7 +18,10 @@
     }
 
     // send(meta, arrayBuffer); isBacklogged() -> true while the socket still has a queue.
-    function createVideoSender({ track, send, isBacklogged = () => false, maxWidth = 1280, fps = 15, bitrate = 1500000 }) {
+    // setQuality({ maxBitrate, scaleResolutionDownBy }) applies an adaptive-quality
+    // decision: the bitrate immediately, the resolution by rebuilding the encoder
+    // (the receiver recovers on the next key frame).
+    function createVideoSender({ track, send, isBacklogged = () => false, maxWidth = 1920, fps = 60, bitrate = 6000000 }) {
         const processor = new MediaStreamTrackProcessor({ track });
         const reader = processor.readable.getReader();
         let encoder = null;
@@ -31,9 +34,14 @@
         let wantKey = true;
         let lastFrameAt = 0;
         let skipping = false;
+        let sourceSize = null; // the captured frame size, before any downscale
+        let scale = 1;         // adaptive resolution scale: 1 = native, 2 = half
 
-        function configure(width, height) {
-            size = evenSize(width, height, maxWidth);
+        function buildEncoder() {
+            if (encoder && encoder.state !== 'closed') {
+                try { encoder.close(); } catch { /* already closed */ }
+            }
+            size = evenSize(sourceSize.width, sourceSize.height, maxWidth / scale);
             canvas = new OffscreenCanvas(size.width, size.height);
             ctx = canvas.getContext('2d');
             encoder = new VideoEncoder({
@@ -48,6 +56,37 @@
                 codec: VIDEO_CODEC, width: size.width, height: size.height,
                 bitrate, framerate: fps, latencyMode: 'realtime'
             });
+            wantKey = true;
+        }
+
+        function configure(width, height) {
+            sourceSize = { width, height };
+            buildEncoder();
+        }
+
+        // The encoder is rebuilt only when the target size changes; a bitrate-only
+        // change is a plain reconfigure. pump() reads these bindings at its next
+        // iteration (it only pauses on reader.read()), so the swap is atomic here.
+        function setQuality({ maxBitrate, scaleResolutionDownBy } = {}) {
+            if (stopped) return;
+            const nextBitrate = Number.isFinite(maxBitrate) ? Math.max(100000, Math.min(25000000, maxBitrate)) : bitrate;
+            const nextScale = Number.isFinite(scaleResolutionDownBy) ? Math.max(1, Math.min(4, scaleResolutionDownBy)) : scale;
+            if (nextBitrate === bitrate && nextScale === scale) return;
+            bitrate = nextBitrate;
+            scale = nextScale;
+            // Before the first frame the new values are simply kept: configure()
+            // builds the encoder with them.
+            if (!sourceSize) return;
+            const sameSize = size && evenSize(sourceSize.width, sourceSize.height, maxWidth / scale).width === size.width;
+            if (sameSize && encoder && encoder.state === 'configured') {
+                encoder.configure({
+                    codec: VIDEO_CODEC, width: size.width, height: size.height,
+                    bitrate, framerate: fps, latencyMode: 'realtime'
+                });
+            } else {
+                buildEncoder();
+            }
+            wantKey = true;
         }
 
         async function pump() {
@@ -88,6 +127,7 @@
         return {
             requestKeyframe() { wantKey = true; },
             setPaused(value) { paused = Boolean(value); if (!paused) wantKey = true; },
+            setQuality,
             stop() {
                 stopped = true;
                 reader.cancel().catch(() => {});
@@ -99,10 +139,10 @@
     // push(meta, data); onNeedKeyframe() is called when decoding must restart.
     function createVideoReceiver({ onNeedKeyframe = () => {} } = {}) {
         const canvas = document.createElement('canvas');
-        canvas.width = 1280;
-        canvas.height = 720;
+        canvas.width = 1920;
+        canvas.height = 1080;
         const ctx = canvas.getContext('2d');
-        const stream = canvas.captureStream(30);
+        const stream = canvas.captureStream(60);
         let decoder = null;
         let waitingForKey = true;
 
