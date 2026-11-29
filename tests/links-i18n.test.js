@@ -115,7 +115,7 @@ test('i18n: every key used by the pages and scripts exists', () => {
     for (const file of ['renderer/index.html', 'renderer/room.html']) {
         for (const [, key] of read(file).matchAll(/data-i18n(?:-placeholder|-title)?="([^"]+)"/g)) used.add(key);
     }
-    const keyLiteral = /'((?:send|control|recv|reach|card|keys|key|video|pub|join|room|err|net|dur|lang|app|settings|theme)\.[\w.-]+)'/g;
+    const keyLiteral = /'((?:send|control|recv|reach|card|keys|key|video|pub|join|room|err|net|dur|lang|app|settings|theme|mesh)\.[\w.-]+)'/g;
     for (const file of ['src/ui/app.js', 'renderer/room.js', 'src/ui/settings.js']) {
         for (const [, key] of read(file).matchAll(keyLiteral)) used.add(key);
     }

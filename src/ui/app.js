@@ -74,20 +74,11 @@
     const viewerRelayStatus = $('viewerRelayStatus');
     const btnReceiverPause = $('btnReceiverPause');
     const btnFullscreen = $('btnFullscreen');
-    const btnCurrentBroadcasts = $('btnCurrentBroadcasts');
     const btnViewIncoming = $('btnViewIncoming');
     const waitingText = $('waitingText');
-    // "View live broadcast" button on the welcome page - opens live view inline
+    // "View live broadcast" on the create-link page opens the same live window
     const btnViewLive = $('btnViewLive');
     const btnBackToWelcome = $('btnBackToWelcome');
-    const liveContainer = $('liveContainer');
-    const inlineRemoteVideo = $('inlineRemoteVideo');
-    const inlineViewerTitle = $('inlineViewerTitle');
-    const inlineViewerCard = $('inlineViewerCard');
-    const inlineWaitingCard = $('inlineWaitingCard');
-    const inlineVideoBox = $('inlineVideoBox');
-    const btnInlineFullscreen = $('btnInlineFullscreen');
-    const btnInlineCast = $('btnInlineCast');
 
     // One merged session: side panel and the current-broadcasts drawer.
     const sessionSidePanel = $('sessionSidePanel');
@@ -95,9 +86,11 @@
     const sessionSideList = $('sessionSideList');
     const sessionSideEmpty = $('sessionSideEmpty');
     const broadcastsDrawer = $('broadcastsDrawer');
+    const liveBrowse = $('liveBrowse');
+    const liveWatch = $('liveWatch');
     const drawerList = $('drawerList');
+    const drawerSuggestions = $('drawerSuggestions');
     const drawerEmpty = $('drawerEmpty');
-    const drawerVideoBox = $('drawerVideoBox');
     const drawerVideo = $('drawerVideo');
     const drawerVideoTitle = $('drawerVideoTitle');
     const btnCloseDrawer = $('btnCloseDrawer');
@@ -118,9 +111,9 @@
     let outPC = null;
     let outWsSender = null;
     let wsQuality = null;
-    let inPC = null;
-    let inStream = null;
-    let inWsReceiver = null;
+    // One receiving path per person who is sharing. A YouTube-style list is only
+    // honest if switching broadcasts does not mix frames from two senders.
+    const incomingStreams = new Map(); // studentId -> { pc, stream, ws }
     let incomingStudentId = null;
     // Socket.IO listeners are bound once per socket; revisiting a page must not
     // register the same handler again.
@@ -138,6 +131,7 @@
     let sessionBroadcasterId = null;
     let controlAllowed = false;
     let presenting = false;
+    let selectedBroadcastId = null;
 
     const WsMedia = window.LabShowWsMedia;
     const QualityApi = window.AdaptiveQuality;
@@ -184,8 +178,45 @@
         });
     }
 
+    function incomingFor(id) {
+        const key = String(id || '');
+        if (!key) return null;
+        let entry = incomingStreams.get(key);
+        if (!entry) {
+            entry = { pc: null, stream: null, ws: null };
+            incomingStreams.set(key, entry);
+        }
+        return entry;
+    }
+
+    function studentTitle(id) {
+        const students = (sessionState && sessionState.students) || [];
+        const student = students.find((person) => String(person.id) === String(id));
+        return (student && student.title) || t('mesh.hostName');
+    }
+
     function activeTitle() {
-        return 'Lab show';
+        return incomingStudentId ? studentTitle(incomingStudentId) : 'Lab show';
+    }
+
+    function isWatchedBroadcast(id) {
+        return selectedBroadcastId === null || String(selectedBroadcastId) === String(id);
+    }
+
+    function showIncomingStream(id, stream) {
+        if (!stream) return;
+        incomingStudentId = String(id);
+        if (isWatchedBroadcast(id)) {
+            selectedBroadcastId = String(id);
+            remoteVideo.srcObject = stream;
+            waitingCard.hidden = true;
+            viewerCard.hidden = false;
+            viewerTitle.textContent = activeTitle();
+            setText(viewerPill, 'recv.viewing');
+            drawerVideo.srcObject = stream;
+            drawerVideoTitle.textContent = activeTitle();
+        }
+        renderDrawer();
     }
 
     // ---------- Navigation ----------
@@ -297,6 +328,8 @@
                 btnViewIncoming.hidden = broadcastMode !== 'many';
                 btnViewLive.hidden = broadcastMode !== 'single';
                 sessionState = response.session;
+                selectedBroadcastId = null;
+                incomingStudentId = null;
                 roomActive = Boolean(response.room);
                 roomParticipants = response.room && Array.isArray(response.room.participants)
                     ? response.room.participants : [];
@@ -307,7 +340,7 @@
                 setupBroadcastUI();
                 // Show the current picture and the joined names immediately, and start
                 // a one-to-many broadcast without a separate start button.
-                openBroadcastsDrawer();
+                openBroadcastsDrawer(true);
                 if (broadcastMode === 'single') openBroadcastWindow(title);
             });
         } catch (err) {
@@ -334,6 +367,8 @@
         roomActive = false;
         roomParticipants = [];
         sessionState = null;
+        selectedBroadcastId = null;
+        incomingStudentId = null;
         stopRoomReceiver();
         renderSidePanel();
         myRole = null;
@@ -512,6 +547,7 @@
         socket.on('session:state', (state) => {
             sessionState = state;
             renderSidePanel();
+            renderDrawer();
             if (!state) return;
             const previousBroadcaster = sessionBroadcasterId;
             sessionBroadcasterId = state.broadcasterId || null;
@@ -546,10 +582,12 @@
                 stopRoomReceiver();
             }
             renderSidePanel();
+            renderDrawer();
         });
         socket.on('room:participants', (participants) => {
             roomParticipants = Array.isArray(participants) ? participants : [];
             renderSidePanel();
+            renderDrawer();
         });
         socket.on('room:video', (meta, data) => {
             if (!roomReceiver) {
@@ -557,21 +595,19 @@
                 roomReceiver = WsMedia.createVideoReceiver({
                     onNeedKeyframe: () => { if (socket && socket.connected) socket.emit('room:keyframe'); }
                 });
-                inlineRemoteVideo.srcObject = roomReceiver.stream;
-                drawerVideo.srcObject = roomReceiver.stream;
-                inlineViewerCard.hidden = false;
-                inlineWaitingCard.hidden = true;
-                drawerVideoBox.hidden = false;
-                setText(inlineViewerTitle, 'mesh.drawerLive');
+                selectedBroadcastId = 'room';
                 setText(drawerVideoTitle, 'mesh.drawerLive');
             }
+            if (selectedBroadcastId === 'room') drawerVideo.srcObject = roomReceiver.stream;
             roomReceiver.push(meta, data);
+            renderDrawer();
         });
         socket.on('room:ended', () => {
             roomActive = false;
             roomParticipants = [];
             stopRoomReceiver();
             renderSidePanel();
+            renderDrawer();
         });
 
         socket.on('webrtc:offer', (payload) => {
@@ -589,29 +625,34 @@
         });
 
         socket.on('webrtc:ice', (payload) => {
-            if (outPC && outPC.remoteDescription) {
+            if (outPC && outPC.remoteDescription && !payload?.studentId) {
                 outPC.addIceCandidate(new RTCIceCandidate(payload.candidate)).catch(console.error);
-            } else if (inPC && incomingStudentId && payload && payload.studentId === incomingStudentId) {
-                inPC.addIceCandidate(new RTCIceCandidate(payload.candidate)).catch(console.error);
+                return;
+            }
+            const entry = incomingFor(payload && payload.studentId);
+            if (entry && entry.pc && entry.pc.remoteDescription) {
+                entry.pc.addIceCandidate(new RTCIceCandidate(payload.candidate)).catch(console.error);
             }
         });
 
-        // WebSocket fallback: the sender encodes frames when WebRTC cannot connect.
+        // WebSocket fallback: each sender gets its own decoder so frames from a
+        // second person can never be drawn into the broadcast being watched.
         socket.on('media:video', (meta, data) => {
             if (myRole !== 'host' && myRole !== 'viewer') return;
-            if (!inWsReceiver) {
+            const id = meta && meta.studentId;
+            const entry = incomingFor(id);
+            if (!entry) return;
+            if (!entry.ws) {
                 if (!WsMedia || !WsMedia.createVideoReceiver) return;
-                inWsReceiver = WsMedia.createVideoReceiver({
+                entry.ws = WsMedia.createVideoReceiver({
                     onNeedKeyframe: () => {
-                        if (socket && socket.connected) socket.emit('host:keyframe', { studentId: incomingStudentId });
+                        if (socket && socket.connected) socket.emit('host:keyframe', { studentId: id });
                     }
                 });
-                remoteVideo.srcObject = inWsReceiver.stream;
-                waitingCard.hidden = true;
-                viewerCard.hidden = false;
-                setText(viewerPill, 'recv.viewing');
+                entry.stream = entry.ws.stream;
+                if (isWatchedBroadcast(id)) showIncomingStream(id, entry.stream);
             }
-            inWsReceiver.push(meta, data);
+            entry.ws.push(meta, data);
         });
 
         socket.on('mesh:relay-offer', ({ from, to, offer }) => {
@@ -642,17 +683,17 @@
     }
 
     function stopIncoming() {
-        if (inWsReceiver) {
-            try { inWsReceiver.stop(); } catch { /* ignore */ }
-            inWsReceiver = null;
+        for (const entry of incomingStreams.values()) {
+            if (entry.pc) { try { entry.pc.close(); } catch { /* ignore */ } }
+            if (entry.ws) { try { entry.ws.stop(); } catch { /* ignore */ } }
         }
-        if (inPC) {
-            inPC.close();
-            inPC = null;
-        }
+        incomingStreams.clear();
         incomingStudentId = null;
+        if (selectedBroadcastId && !['self', 'room'].includes(String(selectedBroadcastId))) {
+            selectedBroadcastId = null;
+        }
         if (remoteVideo) remoteVideo.srcObject = null;
-        if (inlineRemoteVideo) inlineRemoteVideo.srcObject = null;
+        renderDrawer();
     }
 
     // Buttons that never change their behaviour, bound once so a second visit to
@@ -661,7 +702,6 @@
         btnReceiverPause.addEventListener('click', () => {
             isPaused = !isPaused;
             if (remoteVideo) remoteVideo.muted = isPaused;
-            if (inlineRemoteVideo) inlineRemoteVideo.muted = isPaused;
             btnReceiverPause.textContent = isPaused ? '▶' : '⏸';
         });
 
@@ -691,68 +731,147 @@
             showPane('welcome');
         });
 
-        // View the live broadcast inline, on the same page
-        btnViewLive.addEventListener('click', () => openLiveView());
+        // Every way of watching a broadcast opens the same live window at the end
+        // of the page: browse first, then watch with the other broadcasts beside it.
+        btnViewLive.addEventListener('click', () => openBroadcastsDrawer(true));
 
-        // Host: watch the broadcast a participant sends through this link
-        btnViewIncoming.addEventListener('click', () => {
-            showPane('broadcast');
-            setupBroadcastUI();
-        });
+        // Host: the same live window is used for every broadcast sent through the link
+        btnViewIncoming.addEventListener('click', () => openBroadcastsDrawer(true));
 
-        btnCurrentBroadcasts.addEventListener('click', openBroadcastsDrawer);
         btnCloseDrawer.addEventListener('click', () => { broadcastsDrawer.hidden = true; });
         broadcastsDrawer.addEventListener('click', (event) => {
             if (event.target === broadcastsDrawer) broadcastsDrawer.hidden = true;
         });
         btnDrawerFullscreen.addEventListener('click', togglePresentation);
         btnDrawerCast.addEventListener('click', togglePresentation);
-        btnInlineFullscreen.addEventListener('click', togglePresentation);
-        btnInlineCast.addEventListener('click', togglePresentation);
     }
 
-    function openLiveView() {
-        liveContainer.hidden = false;
-        btnViewLive.hidden = true;
-        // Show waiting card if broadcast not yet started
-        if (!remoteVideo.srcObject && !inPC && !roomReceiver) {
-            inlineWaitingCard.hidden = false;
-            inlineViewerCard.hidden = true;
-            waitingText.textContent = t('recv.placeholder');
+    // Only broadcasts that can actually be watched are listed. A live thumbnail
+    // is animated instead of pretending to be a captured still of a screen.
+    function broadcastEntries() {
+        const entries = [];
+        if (broadcastMode === 'single') {
+            if (roomReceiver) {
+                const owner = roomParticipants.find((person) => person.isOwner);
+                entries.push({ id: 'room', name: (owner && owner.name) || t('mesh.hostName'), stream: roomReceiver.stream });
+            } else if (selfVideo.srcObject && selfVideo.srcObject.getVideoTracks().length) {
+                entries.push({ id: 'self', name: t('mesh.hostName'), stream: selfVideo.srcObject });
+            } else if (remoteVideo.srcObject && remoteVideo.srcObject.getVideoTracks().length) {
+                entries.push({ id: 'incoming', name: activeTitle(), stream: remoteVideo.srcObject });
+            }
+            return entries;
         }
-        // A private broadcast or the session's single public broadcast can both be shown.
-        if (roomReceiver) {
-            inlineViewerCard.hidden = false;
-            inlineWaitingCard.hidden = true;
-            inlineRemoteVideo.srcObject = roomReceiver.stream;
-            setText(inlineViewerTitle, 'mesh.drawerLive');
-        } else if (remoteVideo.srcObject) {
-            inlineViewerCard.hidden = false;
-            inlineWaitingCard.hidden = true;
-            inlineRemoteVideo.srcObject = remoteVideo.srcObject;
-            inlineViewerTitle.textContent = activeTitle();
+        const students = (sessionState && sessionState.students) || [];
+        for (const student of students) {
+            if (student.id === myStudentId || !student.isSharing || student.isPaused) continue;
+            const received = incomingStreams.get(String(student.id));
+            entries.push({
+                id: student.id,
+                name: student.title || t('mesh.hostName'),
+                stream: (received && received.stream) || null
+            });
         }
+        if (outStream && outStream.getVideoTracks().length) {
+            entries.push({ id: 'self', name: t('mesh.hostName'), stream: outStream });
+        }
+        return entries;
     }
 
-    // Update inline view when broadcast starts (if user is viewing inline)
-    function updateInlineView() {
-        if (liveContainer && !liveContainer.hidden) {
-            if (remoteVideo.srcObject) {
-                inlineViewerCard.hidden = false;
-                inlineWaitingCard.hidden = true;
-                inlineRemoteVideo.srcObject = remoteVideo.srcObject;
+    function makeBroadcastCard(entry) {
+        const li = document.createElement('li');
+        li.className = 'drawer-item';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'live-card-button';
+        const thumb = document.createElement('span');
+        thumb.className = 'live-thumb';
+        const badge = document.createElement('span');
+        badge.className = 'live-badge';
+        setText(badge, 'mesh.drawerLiveNow');
+        const name = document.createElement('span');
+        name.className = 'live-card-name';
+        name.textContent = entry.name;
+        thumb.append(badge);
+        button.append(thumb, name);
+        button.addEventListener('click', () => selectBroadcast(entry));
+        li.append(button);
+        return li;
+    }
+
+    function makeSuggestion(entry) {
+        const li = document.createElement('li');
+        li.className = 'drawer-item';
+        if (String(entry.id) === String(selectedBroadcastId)) li.classList.add('is-active');
+        const name = document.createElement('span');
+        name.className = 'name';
+        name.textContent = entry.name;
+        const badge = document.createElement('span');
+        badge.className = 'live-badge';
+        setText(badge, 'mesh.drawerLiveNow');
+        li.append(name, badge);
+        li.addEventListener('click', () => selectBroadcast(entry));
+        return li;
+    }
+
+    function selectBroadcast(entry) {
+        const id = String(entry.id);
+        const received = incomingStreams.get(id);
+        selectedBroadcastId = id;
+        drawerVideoTitle.textContent = entry.name;
+        if (received) incomingStudentId = id;
+        const stream = entry.stream || (received && received.stream);
+        if (stream) {
+            if (received) remoteVideo.srcObject = stream;
+            drawerVideo.srcObject = stream;
+            if (received) {
+                viewerTitle.textContent = activeTitle();
+                setText(viewerPill, 'recv.viewing');
+            }
+        } else {
+            drawerVideo.srcObject = null;
+            if (socket && socket.connected && received !== undefined) {
+                // Ask the hosting device to send this broadcast's picture to us.
+                socket.emit('host:select', { studentId: id });
             }
         }
+        renderDrawer();
     }
+
+    function renderDrawer() {
+        if (!broadcastsDrawer || broadcastsDrawer.hidden) return;
+        const entries = broadcastEntries();
+        const selected = entries.find((entry) => String(entry.id) === String(selectedBroadcastId));
+        liveBrowse.hidden = Boolean(selected);
+        liveWatch.hidden = !selected;
+        liveWatch.classList.toggle('single', entries.length < 2);
+        if (selected && selected.stream && drawerVideo.srcObject !== selected.stream) {
+            drawerVideo.srcObject = selected.stream;
+        }
+        if (!selected) drawerVideo.srcObject = null;
+        drawerEmpty.hidden = entries.length > 0;
+        drawerList.replaceChildren(...entries.map(makeBroadcastCard));
+        drawerSuggestions.replaceChildren(...entries
+            .filter((entry) => String(entry.id) !== String(selectedBroadcastId))
+            .map(makeSuggestion));
+    }
+
+    function openBroadcastsDrawer(browseFirst = false) {
+        if (browseFirst) selectedBroadcastId = null;
+        broadcastsDrawer.hidden = false;
+        renderSidePanel();
+        renderDrawer();
+    }
+
+    function updateInlineView() { renderDrawer(); }
 
     function stopRoomReceiver() {
         if (roomReceiver) roomReceiver.stop();
         roomReceiver = null;
-        inlineRemoteVideo.srcObject = null;
-        drawerVideo.srcObject = null;
-        drawerVideoBox.hidden = true;
-        inlineViewerCard.hidden = true;
-        inlineWaitingCard.hidden = false;
+        if (selectedBroadcastId === 'room') {
+            drawerVideo.srcObject = null;
+            selectedBroadcastId = null;
+        }
+        renderDrawer();
     }
 
     // One list, two meanings: live sources when several people send to this device,
@@ -781,7 +900,6 @@
         setText(sessionSideHeading, 'mesh.sideHeading');
         const entries = sideEntries();
         sessionSideEmpty.hidden = entries.length > 0;
-        if (drawerEmpty) drawerEmpty.hidden = sideEntries(true).length > 0;
         sessionSideList.replaceChildren(...entries.map((entry) => {
             const li = document.createElement('li');
             li.className = 'session-item';
@@ -794,51 +912,6 @@
             li.append(name, tag);
             return li;
         }));
-        if (!broadcastsDrawer || broadcastsDrawer.hidden) return;
-        drawerList.replaceChildren(...sideEntries(true).map((entry) => {
-            const li = document.createElement('li');
-            li.className = 'drawer-item';
-            const name = document.createElement('span');
-            name.className = 'name';
-            name.textContent = entry.name;
-            const tag = document.createElement('span');
-            tag.className = `tag${entry.live ? ' live' : ''}`;
-            setText(tag, entry.live ? 'mesh.drawerLive' : 'mesh.sideWaiting');
-            li.append(name, tag);
-            if (broadcastMode === 'many' && entry.live && !entry.owner) {
-                const view = document.createElement('button');
-                view.type = 'button';
-                view.className = 'btn-secondary small';
-                setText(view, 'mesh.drawerView');
-                view.addEventListener('click', () => {
-                    if (!socket || !socket.connected) return;
-                    socket.emit('host:select', { studentId: entry.id });
-                    openLiveView();
-                    broadcastsDrawer.hidden = true;
-                });
-                li.append(view);
-            }
-            return li;
-        }));
-    }
-
-    function openBroadcastsDrawer() {
-        broadcastsDrawer.hidden = false;
-        renderSidePanel();
-        // The window shows the picture this device is broadcasting, or the picture
-        // being received, plus the names chosen by everyone who joined.
-        const selfHasVideo = selfVideo.srcObject && selfVideo.srcObject.getVideoTracks().length;
-        const remoteHasVideo = remoteVideo.srcObject && remoteVideo.srcObject.getVideoTracks().length;
-        const stream = selfHasVideo ? selfVideo.srcObject
-            : (roomReceiver ? roomReceiver.stream : (remoteHasVideo ? remoteVideo.srcObject : null));
-        if (stream) {
-            drawerVideoBox.hidden = false;
-            drawerVideo.srcObject = stream;
-            setText(drawerVideoTitle, selfHasVideo ? 'mesh.broadcaster' : 'mesh.drawerLive');
-        } else {
-            drawerVideoBox.hidden = true;
-            drawerVideo.srcObject = null;
-        }
     }
 
     function syncPresentationButtons() {
@@ -846,8 +919,6 @@
         const fullKey = presenting ? 'video.restore' : 'video.full';
         setText(btnDrawerCast, castKey);
         setText(btnDrawerFullscreen, fullKey);
-        btnInlineCast.title = t(castKey);
-        btnInlineFullscreen.title = t(fullKey);
     }
 
     // One action for both buttons: show the live picture on the presentation
@@ -856,7 +927,6 @@
     async function togglePresentation() {
         if (!hasBridge || !api.presentOnDisplay) return;
         broadcastsDrawer.hidden = true;
-        openLiveView();
         const result = presenting
             ? (api.restoreDisplay ? await api.restoreDisplay() : { ok: false })
             : await api.presentOnDisplay();
@@ -1014,34 +1084,32 @@
 
     // ---------- Viewer: receive broadcast ----------
     function handleIncomingOffer(studentId, offer) {
-        incomingStudentId = studentId || null;
-        if (inPC) inPC.close();
-        inPC = new RTCPeerConnection({ iceServers: iceServersFor(networkMode === 'global') });
+        const id = String(studentId || '');
+        const entry = incomingFor(id);
+        if (!entry) return;
+        if (entry.pc) entry.pc.close();
+        const pc = new RTCPeerConnection({ iceServers: iceServersFor(networkMode === 'global') });
+        entry.pc = pc;
 
-        inPC.ontrack = (ev) => {
+        pc.ontrack = (ev) => {
             if (ev.streams && ev.streams[0]) {
-                inStream = ev.streams[0];
-                remoteVideo.srcObject = inStream;
-                waitingCard.hidden = true;
-                viewerCard.hidden = false;
-                viewerTitle.textContent = activeTitle();
-                setText(viewerPill, 'recv.viewing');
-                updateInlineView();
+                entry.stream = ev.streams[0];
+                showIncomingStream(id, entry.stream);
             }
         };
 
-        inPC.onicecandidate = (ev) => {
+        pc.onicecandidate = (ev) => {
             if (ev.candidate && socket && socket.connected) {
-                socket.emit('host:ice', { studentId: incomingStudentId, candidate: ev.candidate });
+                socket.emit('host:ice', { studentId: id, candidate: ev.candidate });
             }
         };
 
-        inPC.setRemoteDescription(new RTCSessionDescription(offer)).then(() => {
-            return inPC.createAnswer();
+        pc.setRemoteDescription(new RTCSessionDescription(offer)).then(() => {
+            return pc.createAnswer();
         }).then(answer => {
-            return inPC.setLocalDescription(answer);
+            return pc.setLocalDescription(answer);
         }).then(() => {
-            socket.emit('host:answer', { studentId: incomingStudentId, answer });
+            socket.emit('host:answer', { studentId: id, answer });
         }).catch(console.error);
     }
 

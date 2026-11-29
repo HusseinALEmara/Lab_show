@@ -54,8 +54,7 @@
 
                 <div class="field">
                     <label class="field-label" for="meshTitle" data-i18n="send.title"></label>
-                    <input id="meshTitle" class="title-input" type="text" maxlength="80"
-                        data-i18n-placeholder="send.titlePh" />
+                    <input id="meshTitle" class="title-input" type="text" maxlength="80" />
                 </div>
 
                 <div class="form-row">
@@ -103,8 +102,6 @@
                 </div>
 
                 <button class="btn-primary full" id="meshCreateBtn" type="button" data-i18n="mesh.create"></button>
-                <button class="btn-secondary full" id="btnCurrentBroadcasts" type="button"
-                    data-i18n="mesh.currentBroadcasts"></button>
                 <div class="status-text" id="meshCreateStatus" role="status"></div>
 
                 <div class="link-box" id="meshLinkBox" hidden>
@@ -154,30 +151,6 @@
                     hidden></button>
             </div>
 
-            <!-- Live broadcast view, inline on the same page -->
-            <div class="card live-card" id="liveContainer" hidden>
-                <div class="broadcast-header">
-                    <h3 data-i18n="mesh.viewLive"></h3>
-                </div>
-                <div class="broadcast-body" id="liveBody">
-                    <div class="card viewer-card" id="inlineViewerCard" hidden>
-                        <div class="video-box" id="inlineVideoBox">
-                            <video id="inlineRemoteVideo" autoplay playsinline muted></video>
-                            <div class="viewer-title" id="inlineViewerTitle"></div>
-                            <div class="video-controls">
-                                <button class="video-btn" id="btnInlineFullscreen" type="button"
-                                    data-i18n-title="video.full">⛶</button>
-                                <button class="video-btn" id="btnInlineCast" type="button"
-                                    data-i18n-title="video.cast">▣</button>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="card waiting-card" id="inlineWaitingCard" hidden>
-                        <div class="placeholder-icon" aria-hidden="true">▣</div>
-                        <p data-i18n="recv.placeholder"></p>
-                    </div>
-                </div>
-            </div>
             </div>
 
             <!-- One side panel: names of live broadcasts or of the current viewers -->
@@ -280,26 +253,36 @@
         </section>
     </main>
 
-    <!-- Current broadcasts / current viewers, opened from the create-link page -->
+    <!-- Live broadcasts: browse with live thumbnails, then watch with up-next videos -->
     <div class="drawer-backdrop" id="broadcastsDrawer" hidden>
-        <div class="drawer-card card" role="dialog" aria-modal="true" aria-labelledby="drawerHeading">
+        <div class="drawer-card card live-shell" role="dialog" aria-modal="true" aria-labelledby="drawerHeading">
             <header class="drawer-head">
-                <h3 id="drawerHeading" data-i18n="mesh.currentBroadcasts"></h3>
+                <h3 id="drawerHeading" data-i18n="mesh.drawerBrowse"></h3>
                 <button class="btn-ghost small" id="btnCloseDrawer" type="button" data-i18n="settings.close"></button>
             </header>
-            <div class="drawer-body">
-                <ul class="drawer-list" id="drawerList"></ul>
-                <p class="hint" id="drawerEmpty" data-i18n="mesh.sideEmpty"></p>
-                <div class="video-box" id="drawerVideoBox" hidden>
-                    <video id="drawerVideo" autoplay playsinline muted></video>
-                    <div class="viewer-title" id="drawerVideoTitle"></div>
+            <div class="drawer-body live-body">
+                <div class="live-browse" id="liveBrowse">
+                    <p class="hint" id="drawerEmpty" data-i18n="mesh.drawerEmpty"></p>
+                    <ul class="live-grid" id="drawerList"></ul>
                 </div>
-            </div>
-            <div class="btn-row">
-                <button class="btn-secondary" id="btnDrawerFullscreen" type="button"
-                    data-i18n="video.full"></button>
-                <button class="btn-secondary" id="btnDrawerCast" type="button"
-                    data-i18n="video.cast"></button>
+                <div class="live-watch" id="liveWatch" hidden>
+                    <div class="watch-main">
+                        <div class="video-box" id="drawerVideoBox">
+                            <video id="drawerVideo" autoplay playsinline muted></video>
+                            <div class="viewer-title" id="drawerVideoTitle"></div>
+                            <div class="video-controls">
+                                <button class="video-btn" id="btnDrawerFullscreen" type="button"
+                                    data-i18n-title="video.full">⛶</button>
+                                <button class="video-btn" id="btnDrawerCast" type="button"
+                                    data-i18n-title="video.cast">▣</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="watch-side">
+                        <h4 data-i18n="mesh.drawerUpNext"></h4>
+                        <ul class="drawer-list" id="drawerSuggestions"></ul>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

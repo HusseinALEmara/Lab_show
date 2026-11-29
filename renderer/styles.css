@@ -568,14 +568,14 @@ body.viewer-active .video-placeholder { display: none; }
 
 /* ---------- Settings: a toolbar button in the top bar, its panel drops below ---------- */
 .settings-fab {
-    flex: 0 0 auto; width: 36px; height: 36px;
+    flex: 0 0 auto; width: var(--btn-height); height: var(--btn-height);
     display: grid; place-items: center;
     border-radius: 10px; border: 1px solid var(--border);
     background: var(--panel); color: var(--text); cursor: pointer;
     transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 .settings-fab:hover { border-color: var(--teal-bright); color: var(--teal-bright); background: var(--panel-2); }
-.settings-fab svg { width: 19px; height: 19px; }
+.settings-fab svg { width: 52%; height: 52%; }
 /* Fallback for a window without a top bar: keep it reachable in a corner. */
 body > .settings-fab {
     position: fixed; z-index: 200;
@@ -699,19 +699,13 @@ body > .settings-fab {
 .video-box { display: none; }
 .broadcaster-card .video-box, .viewer-card .video-box { display: flex; }
 
-/* Inline live view on the first page */
-.live-card { display: flex; flex-direction: column; gap: 14px; padding: clamp(16px, 1.8vw, 24px); }
-.live-card .broadcast-body { gap: 14px; }
-.live-card .viewer-card, .live-card .waiting-card { border: none; padding: 0; background: transparent; }
-.live-card .video-box { max-height: 52vh; }
-.live-card .waiting-card { padding: 26px 16px; border: 1px dashed var(--border); border-radius: 12px; background: var(--panel-2); }
 #btnViewLive { margin-top: 12px; }
 
 /* ---------- Buttons scale with the space available ---------- */
 .btn-primary, .btn-secondary, .btn-danger, .btn-warning, .btn-ghost {
-    min-height: clamp(40px, 4.4vh, 48px);
-    padding: clamp(6px, 0.8vh, 10px) clamp(12px, 1.2vw, 20px);
-    font-size: clamp(0.78rem, 0.85vw + 0.2rem, 0.92rem);
+    min-height: var(--btn-height);
+    padding: calc(var(--btn-height) / 6) calc(var(--btn-height) / 2.4);
+    font-size: var(--btn-font);
 }
 .btn-primary:focus-visible, .btn-secondary:focus-visible, .btn-danger:focus-visible,
 .btn-warning:focus-visible, .btn-ghost:focus-visible, .page-tab:focus-visible {
@@ -763,22 +757,81 @@ body > .settings-fab {
 .session-item .tag.live { color: var(--olive-bright); }
 .drawer-item button { margin-inline-start: auto; min-height: 34px; }
 
-/* ---------- Current broadcasts drawer ---------- */
+/* ---------- Live broadcasts: browse, then watch with up-next videos ---------- */
 .drawer-backdrop {
     position: fixed; inset: 0; z-index: 40;
     display: flex; align-items: center; justify-content: center;
-    padding: 18px; background: rgba(0, 0, 0, 0.72);
+    padding: var(--pad); background: rgba(0, 0, 0, 0.72);
 }
 .drawer-card {
-    width: min(720px, 100%); max-height: 92vh; overflow-y: auto;
-    display: flex; flex-direction: column; gap: 14px; padding: clamp(16px, 2vw, 24px);
+    width: min(1120px, 100%); max-height: 94vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: var(--gap); padding: var(--pad);
 }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .drawer-head h3 { margin: 0; font-size: 1.05rem; }
-.drawer-body { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 1.2fr); gap: 14px; align-items: start; }
-#drawerVideoBox { min-height: 240px; }
+.drawer-body { min-height: 0; }
+#drawerEmpty { text-align: center; padding: 34px 10px; }
+#drawerEmpty[hidden] { display: none; }
+
+.live-grid {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(190px, 20vw, 250px), 1fr));
+    gap: var(--gap); max-height: 68vh; overflow-y: auto;
+}
+.live-card-button {
+    width: 100%; padding: 0; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--panel-2); color: var(--text); text-align: start; cursor: pointer;
+    display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+}
+.live-card-button:hover { filter: brightness(1.12); }
+.live-thumb {
+    position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+    background: linear-gradient(115deg, #0b2226, #123f45, #0b2226, #1a4b3c, #0b2226);
+    background-size: 300% 100%; animation: live-thumb-move 4s linear infinite;
+}
+.live-thumb::after {
+    content: ''; position: absolute; inset: 0;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0 2px, transparent 2px 6px);
+}
+.live-badge {
+    position: absolute; inset-block-start: 8px; inset-inline-start: 8px; z-index: 1;
+    padding: 3px 7px; border-radius: 5px; background: #b3261e; color: #fff;
+    font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em;
+    animation: live-badge-pulse 1.4s ease-in-out infinite;
+}
+.live-card-name {
+    display: block; padding: 0 10px 10px; font-size: 0.86rem; font-weight: 700;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: auto;
+}
+@keyframes live-thumb-move {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 300% 50%; }
+}
+@keyframes live-badge-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.live-watch {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
+    gap: var(--gap); align-items: start;
+}
+.live-watch .video-box { display: flex; min-height: clamp(240px, 52vh, 620px); }
+.live-watch.single { grid-template-columns: minmax(0, 1fr); }
+.live-watch.single .watch-side { display: none; }
+.watch-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.watch-side h4 { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.watch-side .drawer-list { max-height: 62vh; }
+.watch-side .drawer-item { cursor: pointer; }
+.watch-side .drawer-item:hover { filter: brightness(1.12); }
+.watch-side .drawer-item.is-active { border-color: var(--olive-bright); }
+.watch-side .live-badge { position: static; animation: none; }
 
 @media (max-width: 960px) {
     .welcome-grid { grid-template-columns: 1fr; }
-    .drawer-body { grid-template-columns: 1fr; }
+    .live-watch { grid-template-columns: 1fr; }
+    .watch-side .drawer-list { max-height: 30vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .live-thumb, .live-badge { animation: none; }
 }

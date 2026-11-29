@@ -1,68 +1,49 @@
-// screen-adapter.js — automatic screen size detection and adaptive layout for desktop.
-// It measures the available viewport and adjusts button sizes, text sizes, and
-// page/card dimensions so the app fits the user's screen naturally.
+// screen-adapter.js — adaptive layout for the current screen and window size.
+// The main process sizes each window to the display it is on; this script then
+// scales buttons, text, spacing and the top bar from the actual viewport, so
+// nothing stays at one hard-coded size on a small or a very large display.
 
 (function () {
     'use strict';
 
-    const MIN_BUTTON_SIZE = 30;   // px
-    const MAX_BUTTON_SIZE = 52;   // px
-    const MIN_TEXT_SIZE = 13;     // px
-    const MAX_TEXT_SIZE = 20;     // px
-
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
     let adaptTimer = null;
-
-    function detectAndAdapt() {
-        if (adaptTimer) clearTimeout(adaptTimer);
-        adaptTimer = setTimeout(() => {
-            applyAdaptiveSizes();
-        }, 50);
-    }
 
     function viewportSize() {
         return {
-            width: window.innerWidth,
-            height: window.innerHeight
+            width: window.innerWidth || document.documentElement.clientWidth || 1280,
+            height: window.innerHeight || document.documentElement.clientHeight || 800
         };
     }
 
-    // Returns the optimal scale factor for buttons (0.8 to 1.2).
+    // A continuous scale, not a few fixed steps: 1280x800 is the 1x reference.
     function computeScale() {
         const { width, height } = viewportSize();
-        // Desktop: 1920x1080 and up get max scaling, smaller screens get proportionally less
-        const wide = Math.min(width, height); // screen size for diagonal estimate
-        if (wide >= 1900) return 1.0;           // Full HD or higher
-        if (wide >= 1500) return 0.9;
-        if (wide >= 1200) return 0.8;
-        if (wide >= 800) return 0.7;
-        return 0.6;
+        return clamp(Math.min(width / 1280, height / 800), 0.72, 1.35);
     }
 
     function applyAdaptiveSizes() {
         const scale = computeScale();
-        const buttonSize = Math.round(MIN_BUTTON_SIZE + (MAX_BUTTON_SIZE - MIN_BUTTON_SIZE) * scale);
-        const textSize = Math.round(MIN_TEXT_SIZE + (MAX_TEXT_SIZE - MIN_TEXT_SIZE) * scale);
-
         const root = document.documentElement;
-        root.style.setProperty('--btn-height', `${Math.min(buttonSize, 48)}px`);
-        root.style.setProperty('--btn-font-size', `${Math.min(textSize, 20)}px`);
-        root.style.setProperty('--btn-padding', `${Math.round(buttonSize * 0.7)}px`);
+        root.style.setProperty('--btn-height', `${Math.round(clamp(38 * scale, 30, 52))}px`);
+        root.style.setProperty('--btn-font', `${clamp(0.82 * scale, 0.72, 1.05).toFixed(3)}rem`);
+        root.style.setProperty('--pad', `${Math.round(clamp(16 * scale, 10, 26))}px`);
+        root.style.setProperty('--gap', `${Math.round(clamp(13 * scale, 8, 22))}px`);
+        root.style.setProperty('--bar-h', `${Math.round(clamp(56 * scale, 44, 72))}px`);
 
-        // Adjust card padding based on screen
-        const pad = Math.max(12, Math.min(24, Math.round(viewportSize().width * 0.015)));
-        root.style.setProperty('--pad', `${pad}px`);
-
-        // Add a class for desktop layout
-        const isDesktop = window.matchMedia('(min-width: 768px)').matches;
-        document.body.classList.toggle('is-desktop', isDesktop);
-        document.body.classList.toggle('is-mobile', !isDesktop);
+        document.body.classList.toggle('is-compact', scale < 0.95);
+        document.body.classList.toggle('is-desktop', viewportSize().width >= 768);
+        document.body.classList.toggle('is-mobile', viewportSize().width < 768);
     }
 
-    // Monitor viewport changes
+    function detectAndAdapt() {
+        if (adaptTimer) clearTimeout(adaptTimer);
+        adaptTimer = setTimeout(applyAdaptiveSizes, 50);
+    }
+
     window.addEventListener('resize', detectAndAdapt);
     window.addEventListener('orientationchange', detectAndAdapt);
 
-    // Run on load
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', applyAdaptiveSizes);
     } else {

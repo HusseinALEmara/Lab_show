@@ -372,13 +372,24 @@ function rebuildTrayMenu(icon) {
     tray.setImage(icon);
 }
 
+// Window sizes follow the display the window will actually appear on. Keeping a
+// hard-coded 1280x800 made buttons and cards overflow on smaller laptops.
+function fittedWindowSize(preferred, minimum, display = screen.getPrimaryDisplay()) {
+    const area = (display && display.workArea) || display.workAreaSize || { width: 1280, height: 800 };
+    const maxWidth = Math.max(minimum.width, Math.floor(area.width * 0.94));
+    const maxHeight = Math.max(minimum.height, Math.floor(area.height * 0.94));
+    return {
+        width: Math.min(preferred.width, maxWidth),
+        height: Math.min(preferred.height, maxHeight),
+        minWidth: Math.min(minimum.width, maxWidth),
+        minHeight: Math.min(minimum.height, maxHeight)
+    };
+}
+
 function createWindowAndTray() {
     const icon = createAppIcon();
     mainWindow = new BrowserWindow({
-        width: 1280,
-        height: 800,
-        minWidth: 640,
-        minHeight: 520,
+        ...fittedWindowSize({ width: 1280, height: 800 }, { width: 640, height: 520 }),
         title: 'Lab show',
         icon,
         autoHideMenuBar: true,
@@ -398,8 +409,8 @@ function createWindowAndTray() {
     mainWindow.webContents.setWindowOpenHandler(({ frameName, url }) => {
         if (frameName === 'FloatingPlayer' && isOwnPageUrl(url)) {
             const { width, height } = screen.getPrimaryDisplay().workAreaSize;
-            const fw = 480;
-            const fh = 300;
+            const fw = Math.min(480, Math.max(260, Math.round(width * 0.3)));
+            const fh = Math.min(300, Math.max(160, Math.round(height * 0.26)));
             return {
                 action: 'allow',
                 overrideBrowserWindowOptions: {
@@ -575,10 +586,7 @@ ipcMain.handle('room:open', (event, params = {}) => {
         if (outgoingState.sharing) return { ok: false, error: 'sending-active' };
     }
     const win = new BrowserWindow({
-        width: 1200,
-        height: 780,
-        minWidth: 720,
-        minHeight: 520,
+        ...fittedWindowSize({ width: 1200, height: 780 }, { width: 640, height: 480 }),
         title: 'Lab show',
         icon: createAppIcon(),
         autoHideMenuBar: true,

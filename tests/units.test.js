@@ -223,14 +223,27 @@ test('the interface loads the files the installer ships', () => {
     }
 });
 
-test('the host has a way to watch the broadcasts sent through their link', () => {
+test('the host has one live window for the broadcasts sent through their link', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
     const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'app.js'), 'utf8');
     assert.match(html, /id="btnViewIncoming"/);
-    assert.match(app, /btnViewIncoming\.addEventListener/);
+    assert.doesNotMatch(html, /id="btnCurrentBroadcasts"/, 'the redundant button is gone');
+    assert.match(app, /btnViewIncoming\.addEventListener\('click', \(\) => openBroadcastsDrawer\(true\)\)/);
+    assert.match(app, /btnViewLive\.addEventListener\('click', \(\) => openBroadcastsDrawer\(true\)\)/);
     assert.match(app, /socket\.on\('media:video'/);
     assert.match(app, /socket\.on\('webrtc:offer'/);
-    assert.match(app, /host:answer', \{ studentId: incomingStudentId/);
+    assert.match(app, /socket\.emit\('host:answer', \{ studentId: id, answer \}\)/);
+    for (const id of ['broadcastsDrawer', 'liveBrowse', 'drawerEmpty', 'drawerList',
+        'liveWatch', 'drawerVideo', 'drawerVideoTitle', 'drawerSuggestions']) {
+        assert.match(html, new RegExp(`id="${id}"`), `${id} exists`);
+    }
+    assert.match(html, /class="live-grid" id="drawerList"/);
+    assert.match(app, /className = 'live-badge'/, 'live tiles get a live badge');
+    assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'styles.css'), 'utf8'),
+        /@keyframes live-thumb-move/, 'the thumbnails move');
+    assert.match(app, /function renderDrawer\(\)/);
+    assert.match(app, /function selectBroadcast\(entry\)/);
+    assert.match(app, /incomingStreams\.get\(String\(student\.id\)\)/, 'each sender keeps its own stream');
 });
 
 test('the create-link page manages one broadcast with a typed limit and a simple display output', () => {
@@ -241,10 +254,11 @@ test('the create-link page manages one broadcast with a typed limit and a simple
     const roomHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'room.html'), 'utf8');
     const room = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'room.js'), 'utf8');
     for (const id of [
-        'meshBroadcastKind', 'meshUnlimited', 'btnCurrentBroadcasts', 'sessionSideList',
-        'btnInlineFullscreen', 'btnInlineCast', 'btnDrawerFullscreen', 'btnDrawerCast',
-        'btnRoomCast'
+        'meshBroadcastKind', 'meshUnlimited', 'sessionSideList',
+        'btnDrawerFullscreen', 'btnDrawerCast', 'btnRoomCast'
     ]) assert.match(html + roomHtml, new RegExp(`id="${id}"`), `${id} exists`);
+    assert.doesNotMatch(html, /id="btnCurrentBroadcasts"/, 'the redundant current-broadcast button is removed');
+    assert.doesNotMatch(html, /id="btnInline(Fullscreen|Cast)"/, 'the inline duplicate viewer is removed');
     assert.ok(html.indexOf('id="meshBroadcastKind"') < html.indexOf('id="meshNetworkMode"'),
         'broadcast layout is chosen before the network type');
     assert.match(html, /id="meshMaxViewers"[^>]*type="number"|type="number"[^>]*id="meshMaxViewers"/);
@@ -275,24 +289,77 @@ test('a link starts the broadcast immediately and keeps the password off the lin
     assert.doesNotMatch(html, /id="btnOpenRoom"/, 'no separate public-broadcast start button');
     assert.match(app, /startScreenBroadcast\(\)/, 'sharing begins when the person joins');
     assert.match(app, /openBroadcastWindow\(title\)/, 'the single broadcast opens with the link');
-    assert.match(app, /openBroadcastsDrawer\(\)/);
+    assert.match(app, /openBroadcastsDrawer\(true\)/);
     assert.match(app, /publicReach === false/, 'a local-only fallback is never shown as global');
     assert.doesNotMatch(app, /p=\$\{/, 'no password is appended to a link');
     assert.doesNotMatch(links, /params\.set\('p'/, 'links never carry a password');
     assert.doesNotMatch(server, /username: name, password: password \|\| '', webUrl/, 'the server does not put the password in a link');
-    assert.match(i18n, /'mesh\.currentBroadcasts': 'نافذة البث الحالي'/);
-    assert.match(i18n, /'mesh\.currentBroadcasts': 'Current broadcast window'/);
+    assert.doesNotMatch(i18n, /mesh\.currentBroadcasts/, 'the removed window label is gone');
+    assert.doesNotMatch(i18n, /send\.titlePh/, 'the title field has no example text');
+    assert.doesNotMatch(html, /id="meshTitle"[^>]*placeholder/, 'the title field has no placeholder');
     assert.match(i18n, /'mesh\.viewIncoming': 'استقبال بثوث'/);
+    assert.match(i18n, /'mesh\.modeLocal': 'محلي'/, 'the local button has no parenthesis');
+    assert.match(i18n, /'mesh\.modeLocal': 'Local'/);
     assert.match(i18n, /'mesh\.modeGlobal': 'عالمي'/, 'the global button has no parenthesis');
     assert.match(i18n, /'mesh\.modeGlobal': 'Global'/);
 });
 
-test('the Windows shortcut and installer use the generated application icon', () => {
-    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
-    const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+test('the Windows shortcut and installer use the exact in-app logo', () => {
+    const root = path.join(__dirname, '..');
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
     assert.equal(pkg.build.win.icon, 'build/icon.ico');
-    for (const file of ['build/icon.ico', 'build/icon.png', 'renderer/app-icon.png']) {
-        assert.ok(fs.existsSync(path.join(__dirname, '..', file)), `${file} exists`);
+    assert.equal(pkg.scripts.prebuild, 'node tools/build-icon.js', 'the icon is regenerated on build');
+    for (const file of ['build/icon.ico', 'build/icon.png', 'renderer/app-icon.png', 'renderer/logo.png']) {
+        assert.ok(fs.existsSync(path.join(root, file)), `${file} exists`);
     }
+    const ico = fs.readFileSync(path.join(root, 'build/icon.ico'));
+    assert.equal(ico.readUInt16LE(0), 0, 'ICO reserved field');
+    assert.equal(ico.readUInt16LE(2), 1, 'ICO type');
+    assert.equal(ico.readUInt16LE(4), 1, 'one icon image');
+    const size = ico.readUInt32LE(14);
+    const offset = ico.readUInt32LE(18);
+    assert.deepEqual(ico.subarray(offset, offset + size), fs.readFileSync(path.join(root, 'renderer/logo.png')),
+        'the desktop/installer icon is the exact image shown in the app');
     assert.match(main, /renderer', 'app-icon\.png'/);
+});
+
+test('the screen adapter scales buttons and spacing from the actual viewport', () => {
+    const vm = require('node:vm');
+    const vars = {};
+    const classes = new Set();
+    const listeners = {};
+    const context = {
+        window: {
+            innerWidth: 800, innerHeight: 600,
+            addEventListener: (name, fn) => { listeners[name] = fn; }
+        },
+        document: {
+            readyState: 'complete',
+            documentElement: {
+                clientWidth: 800, clientHeight: 600,
+                style: { setProperty: (name, value) => { vars[name] = value; } }
+            },
+            body: {
+                classList: {
+                    toggle: (name, force) => { if (force) classes.add(name); else classes.delete(name); }
+                }
+            }
+        },
+        setTimeout: (fn) => { fn(); return 1; },
+        clearTimeout: () => {}
+    };
+    vm.runInNewContext(
+        fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'screen-adapter.js'), 'utf8'),
+        context
+    );
+    assert.ok(parseFloat(vars['--btn-height']) >= 30, 'small screens keep buttons reachable');
+    assert.ok(classes.has('is-compact'), 'a small viewport is marked compact');
+
+    context.window.innerWidth = 1920;
+    context.window.innerHeight = 1080;
+    listeners.resize();
+    assert.ok(parseFloat(vars['--btn-height']) > 38, 'large screens get larger buttons');
+    assert.ok(!classes.has('is-compact'), 'a large viewport is not compact');
+    assert.ok(classes.has('is-desktop'), 'the desktop class follows the viewport');
 });
