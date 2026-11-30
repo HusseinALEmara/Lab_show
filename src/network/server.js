@@ -9,13 +9,12 @@ const { createSessionStore } = require('./session-store');
 const { createRoomStore, OWNER_ID } = require('./room-store');
 const { USERNAME_PATTERN } = require('./global-relay');
 const { PROTOCOL_VERSION, isCompatible } = require('../config/protocol');
-const { normalizeCode, generateSessionCode } = require('../config/session-fields');
+const { normalizeCode, isValidCode, generateSessionCode } = require('../config/session-fields');
 const { isAllowedControlKey } = require('../security/keyboard-controls');
 const { buildLink } = require('./links');
 const { createTurnServer } = require('./turn-server');
 
 const UDP_DISCOVERY_PORT = 41234;
-const CODE_ATTEMPTS = 8;
 const CODE_PROBE_TIMEOUT_MS = 350;
 
 // Every refusal carries a stable `error` key (translated by the interface) and an
@@ -23,6 +22,7 @@ const CODE_PROBE_TIMEOUT_MS = 350;
 const MESSAGES = {
     'host-only': 'هذا الإجراء متاح من نافذة التطبيق على هذا الجهاز فقط.',
     'bad-code': 'الرمز غير صحيح أو منتهي.',
+    'code-taken': 'هذا الرمز مستخدم بالفعل؛ اختر رمزاً آخر.',
     'bad-password': 'كلمة السر غير صحيحة.',
     'incompatible': 'إصدارات التطبيق غير متوافقة؛ حدّث كلا الجهازين إلى النسخة نفسها.',
     'global-auth': 'رابط الجلسة غير صالح لهذا الرمز.',
@@ -392,19 +392,17 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
         }
     }
 
-    async function reserveUniqueCode() {
-        for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
-            const candidate = generateSessionCode();
-            reservingCode = candidate;
-            const taken = await probeCodeOnLan(candidate, (port) => { ownProbePort = port; });
-            ownProbePort = null;
-            if (!taken) {
-                reservingCode = null;
-                return candidate;
-            }
-        }
+    // The link creator supplies the code; the device never invents one. It is still
+    // checked against other devices on the network so two live sessions cannot
+    // silently share the same code.
+    async function reserveChosenCode(rawCode) {
+        const code = normalizeCode(rawCode);
+        if (!isValidCode(code)) return { ok: false, error: 'bad-code' };
+        reservingCode = code;
+        const taken = await probeCodeOnLan(code, (port) => { ownProbePort = port; });
+        ownProbePort = null;
         reservingCode = null;
-        return generateSessionCode();
+        return taken ? { ok: false, error: 'code-taken' } : { ok: true, code };
     }
 
     // ---------- public broadcast (room) ----------
@@ -473,7 +471,7 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
         on(socket, 'host:create', async (payload, callback) => {
             if (!isHost(socket)) return fail(callback, 'host-only');
             const {
-                title, durationMinutes, networkMode, username, password, maxViewers,
+                code: requestedCode, title, durationMinutes, networkMode, username, password, maxViewers,
                 broadcastMode, publicMaxViewers, protocolVersion
             } = payload || {};
             const global = networkMode === 'global';
@@ -481,9 +479,10 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
             const name = String(username || '').trim();
             if (global && name && !USERNAME_PATTERN.test(name)) return fail(callback, 'bad-name');
             if (password && !/^[A-Za-z0-9_-]{4,32}$/.test(password)) return fail(callback, 'bad-password');
+            const reserved = await reserveChosenCode(requestedCode);
+            if (!reserved.ok) return fail(callback, reserved.error);
+            const code = reserved.code;
             if (store.session) endSession('replaced', 'تم استبدال الرمز برمز جديد.');
-
-            const code = await reserveUniqueCode();
             const { endpoint, reachability, webUrl, direct } = await reachFor(global ? 'global' : 'local');
             // A public link always needs a bearer token, even on the local network:
             // the same code/password now opens the public broadcast as well.
@@ -810,10 +809,12 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
 
         on(socket, 'room:create', async (payload, callback) => {
             if (!isRoomOwner(socket)) return fail(callback, 'host-only');
-            const { title, networkMode, durationMinutes, ownerName } = payload || {};
+            const { code: requestedCode, title, networkMode, durationMinutes, ownerName } = payload || {};
             const global = networkMode === 'global';
+            const reserved = await reserveChosenCode(requestedCode);
+            if (!reserved.ok) return fail(callback, reserved.error);
             endRoom('replaced');
-            const code = await reserveUniqueCode();
+            const code = reserved.code;
             const { endpoint, reachability, webUrl, direct } = await reachFor(global ? 'global' : 'local');
             const token = generateSessionCode(12);
             if (global && direct) roomRelay = await openRelay();

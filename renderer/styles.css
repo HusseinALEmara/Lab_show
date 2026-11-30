@@ -206,10 +206,6 @@ button.small { min-height: 30px; padding: 4px 10px; font-size: 0.74rem; }
     width: min(560px, 100%); margin: 0 auto; padding-bottom: 8px;
 }
 .code-with-copy { display: flex; align-items: center; justify-content: center; gap: 12px; }
-.generated-code {
-    font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; letter-spacing: 6px;
-    color: var(--olive-bright); direction: ltr;
-}
 .meta-row {
     display: flex; justify-content: space-between; gap: 8px;
     font-size: 0.74rem; color: var(--muted); margin: 8px 0 10px;
@@ -478,7 +474,6 @@ body.viewer-active .video-placeholder { display: none; }
     color: var(--teal-bright); font-size: 0.78rem; word-break: break-all; line-height: 1.5;
     background: var(--panel-2); border: 1px dashed var(--border); border-radius: 8px; padding: 9px 11px;
 }
-.generated-code { font-size: clamp(1.1rem, 2vw, 1.5rem); letter-spacing: 3px; }
 .reach-note { font-size: 0.8rem; line-height: 1.65; padding: 9px 12px; border-radius: 9px; margin: 10px 0 0; }
 .reach-note.ok { background: rgba(116, 136, 58, 0.18); color: var(--olive-bright); }
 .reach-note.warn { background: rgba(251, 191, 36, 0.12); color: var(--warn); }
@@ -600,6 +595,12 @@ body > .settings-fab {
 /* ---------- Desktop pages: intro, cards and forms ---------- */
 .pane-intro { display: flex; flex-direction: column; gap: 8px; max-width: 82ch; }
 .pane-intro .hint { margin: 0; font-size: clamp(0.86rem, 0.3vw + 0.8rem, 0.96rem); line-height: 1.8; }
+.intro-row {
+    flex-direction: row; align-items: center; justify-content: space-between;
+    gap: 18px; max-width: none; flex-wrap: wrap;
+}
+.intro-copy { min-width: 0; }
+#btnOpenLive { flex: 0 0 auto; }
 
 /* The two ways in are two tabs of the same page, never one split screen. */
 .welcome-pane { max-width: 1000px; }
@@ -730,45 +731,30 @@ body > .settings-fab {
     .page-tab { flex: 1 1 0; align-items: center; text-align: center; }
 }
 
-/* ---------- One merged session: form + live side panel ---------- */
-.welcome-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(230px, 300px);
-    gap: var(--gap);
-    align-items: start;
-}
+/* ---------- One merged session: the form owns the whole home page ---------- */
+.welcome-grid { display: block; }
 .welcome-main { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
-.session-side { display: flex; flex-direction: column; gap: 10px; padding: 16px; min-height: 220px; }
-.session-side h3 { font-size: 0.92rem; margin: 0; }
-.session-side-list, .drawer-list {
+.drawer-list {
     list-style: none; margin: 0; padding: 0;
     display: flex; flex-direction: column; gap: 8px;
     max-height: 46vh; overflow-y: auto;
 }
-.session-item, .drawer-item {
+.drawer-item {
     display: flex; align-items: center; gap: 8px;
     padding: 9px 11px; border: 1px solid var(--border);
     border-radius: 10px; background: var(--panel-2); font-size: 0.83rem;
 }
-.session-item .name, .drawer-item .name {
+.drawer-item .name {
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: auto;
 }
-.session-item .tag { margin-inline-start: auto; font-size: 0.7rem; color: var(--muted); }
-.session-item .tag.live { color: var(--olive-bright); }
-.drawer-item button { margin-inline-start: auto; min-height: 34px; }
 
-/* ---------- Live broadcasts: browse, then watch with up-next videos ---------- */
-.drawer-backdrop {
-    position: fixed; inset: 0; z-index: 40;
-    display: flex; align-items: center; justify-content: center;
-    padding: var(--pad); background: rgba(0, 0, 0, 0.72);
+/* ---------- Live broadcasts: a real page, browse then watch ---------- */
+.live-pane { max-width: 1200px; }
+.live-shell {
+    padding: var(--pad);
+    display: flex; flex-direction: column; gap: var(--gap);
+    min-height: 0; overflow-y: auto;
 }
-.drawer-card {
-    width: min(1120px, 100%); max-height: 94vh; overflow-y: auto;
-    display: flex; flex-direction: column; gap: var(--gap); padding: var(--pad);
-}
-.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.drawer-head h3 { margin: 0; font-size: 1.05rem; }
 .drawer-body { min-height: 0; }
 #drawerEmpty { text-align: center; padding: 34px 10px; }
 #drawerEmpty[hidden] { display: none; }
@@ -828,9 +814,11 @@ body > .settings-fab {
 .watch-side .live-badge { position: static; animation: none; }
 
 @media (max-width: 960px) {
-    .welcome-grid { grid-template-columns: 1fr; }
     .live-watch { grid-template-columns: 1fr; }
     .watch-side .drawer-list { max-height: 30vh; }
+}
+@media (max-width: 620px) {
+    #btnOpenLive { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
     .live-thumb, .live-badge { animation: none; }

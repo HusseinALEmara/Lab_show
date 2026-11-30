@@ -1,7 +1,7 @@
 {
   "name": "lab-show",
   "productName": "Lab show",
-  "version": "3.0.10",
+  "version": "3.0.11",
   "description": "تطبيق سطح مكتب لمشاركة الشاشات والتحكم داخل شبكة المختبر المحلية",
   "main": "main.js",
   "scripts": {
@@ -17,6 +17,7 @@
   "build": {
     "appId": "com.labshow.desktop",
     "productName": "Lab show",
+    "compression": "normal",
     "directories": {
       "output": "dist"
     },

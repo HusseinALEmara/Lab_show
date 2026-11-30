@@ -23,7 +23,9 @@ async function main() {
     const host = io(`http://127.0.0.1:${info.port}`, { transports: ['websocket'] });
     await new Promise((resolve) => host.once('connect', resolve));
     await host.timeout(5000).emitWithAck('host:register', { secret: info.hostSecret });
-    const created = await host.timeout(120000).emitWithAck('host:create', { networkMode: 'global', durationMinutes: 20 });
+    const created = await host.timeout(120000).emitWithAck('host:create', {
+        code: 'ABCDEF234567', networkMode: 'global', durationMinutes: 20
+    });
     assert.equal(created.ok, true, created.message);
     const link = created.session.globalUrl;
     console.log('link:', link);

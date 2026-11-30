@@ -146,9 +146,20 @@ test('the interface no longer names roles: no teacher or student wording is show
     }
 });
 
-test('the welcome pane and the broadcast pane are both on the main screen', () => {
+test('the welcome, broadcast and live panes are all on the main screen', () => {
     const html = read('renderer/index.html');
     assert.match(html, /class="pane welcome-pane"/);
     assert.match(html, /class="pane broadcast-pane"/);
+    assert.match(html, /class="pane live-pane" id="livePage"/);
+    assert.match(html, /id="btnOpenLive"/);
+    assert.match(html, /id="btnBackFromLive"/);
+    assert.doesNotMatch(html, /id="sessionSide(Panel|List|Heading|Empty)"/, 'no viewers panel on the home page');
+    assert.doesNotMatch(html, /drawer-backdrop/, 'no modal pop-up for broadcasts');
+    assert.match(html, /id="meshCode"/, 'the creator types the code');
+    assert.doesNotMatch(read('renderer/room.html'), /id="(roomCode|copyRoomCode)"/, 'no generated code in the broadcast page');
     assert.doesNotMatch(html, /roleScreen/, 'no role-choice screen any more');
+    const { dictionaries } = loadI18n();
+    const shown = [...Object.values(dictionaries.ar), ...Object.values(dictionaries.en)].join('\n');
+    assert.ok(!shown.includes('اللوحة الجانبية'), 'Arabic text no longer mentions the removed side panel');
+    assert.ok(!shown.toLowerCase().includes('side panel'), 'English text no longer mentions the removed side panel');
 });

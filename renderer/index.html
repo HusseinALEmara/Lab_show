@@ -28,9 +28,12 @@
     <main class="split">
         <!-- ===== Page 1: create a broadcast link, or join one ===== -->
         <section class="pane welcome-pane" id="welcomePane" hidden>
-            <header class="pane-intro">
-                <h2 id="welcomeHeading" data-i18n="mesh.welcomeTitle"></h2>
-                <p class="hint" data-i18n="mesh.welcomeHint"></p>
+            <header class="pane-intro intro-row">
+                <div class="intro-copy">
+                    <h2 id="welcomeHeading" data-i18n="mesh.welcomeTitle"></h2>
+                    <p class="hint" data-i18n="mesh.welcomeHint"></p>
+                </div>
+                <button class="btn-secondary" id="btnOpenLive" type="button" data-i18n="mesh.drawerBrowse"></button>
             </header>
 
             <div class="welcome-grid">
@@ -59,19 +62,25 @@
 
                 <div class="form-row">
                     <div class="field">
+                        <label class="field-label" for="meshCode" data-i18n="mesh.code"></label>
+                        <input id="meshCode" class="title-input ltr" type="text" maxlength="12" autocomplete="off"
+                            data-i18n-placeholder="mesh.codePh" />
+                    </div>
+                    <div class="field">
                         <label class="field-label" for="meshPassword" data-i18n="mesh.password"></label>
                         <input id="meshPassword" class="title-input ltr" type="text" maxlength="32" autocomplete="off"
                             data-i18n-placeholder="mesh.passwordPh" />
                     </div>
-                    <div class="field">
-                        <label class="field-label" for="meshMaxViewers" data-i18n="mesh.maxViewers"></label>
-                        <input id="meshMaxViewers" class="title-input ltr" type="number" min="1" max="1000" step="1"
-                            value="20" inputmode="numeric" />
-                        <label class="settings-toggle" id="meshUnlimitedWrap">
-                            <input id="meshUnlimited" type="checkbox" />
-                            <span data-i18n="mesh.unlimited"></span>
-                        </label>
-                    </div>
+                </div>
+
+                <div class="field">
+                    <label class="field-label" for="meshMaxViewers" data-i18n="mesh.maxViewers"></label>
+                    <input id="meshMaxViewers" class="title-input ltr" type="number" min="1" max="1000" step="1"
+                        value="20" inputmode="numeric" />
+                    <label class="settings-toggle" id="meshUnlimitedWrap">
+                        <input id="meshUnlimited" type="checkbox" />
+                        <span data-i18n="mesh.unlimited"></span>
+                    </label>
                 </div>
 
                 <div class="field">
@@ -118,8 +127,6 @@
                     <div class="reach-note" id="meshReachNote" hidden></div>
                 </div>
 
-                <button class="btn-secondary full" id="btnViewIncoming" type="button" hidden
-                    data-i18n="mesh.viewIncoming"></button>
             </div>
 
             <!-- Participant: join with a received link -->
@@ -147,20 +154,9 @@
 
                 <button class="btn-primary full" id="meshJoinBtn" type="button" data-i18n="mesh.join"></button>
                 <div class="status-text" id="meshJoinStatus" role="status"></div>
-                <button class="btn-secondary full" id="btnViewLive" type="button" data-i18n="mesh.viewLive"
-                    hidden></button>
             </div>
 
             </div>
-
-            <!-- One side panel: names of live broadcasts or of the current viewers -->
-            <aside class="card session-side" id="sessionSidePanel" hidden>
-                <div class="card-heading">
-                    <h3 id="sessionSideHeading" data-i18n="mesh.sideHeading"></h3>
-                </div>
-                <ul class="session-side-list" id="sessionSideList"></ul>
-                <p class="hint" id="sessionSideEmpty" data-i18n="mesh.sideEmpty"></p>
-            </aside>
             </div>
         </section>
 
@@ -251,16 +247,17 @@
                 </div>
             </div>
         </section>
-    </main>
 
-    <!-- Live broadcasts: browse with live thumbnails, then watch with up-next videos -->
-    <div class="drawer-backdrop" id="broadcastsDrawer" hidden>
-        <div class="drawer-card card live-shell" role="dialog" aria-modal="true" aria-labelledby="drawerHeading">
-            <header class="drawer-head">
-                <h3 id="drawerHeading" data-i18n="mesh.drawerBrowse"></h3>
-                <button class="btn-ghost small" id="btnCloseDrawer" type="button" data-i18n="settings.close"></button>
+        <!-- ===== Page 3: live broadcasts, browse with thumbnails, then watch ===== -->
+        <section class="pane live-pane" id="livePage" hidden>
+            <header class="broadcast-header">
+                <div class="broadcast-titles">
+                    <h2 id="drawerHeading" data-i18n="mesh.drawerBrowse"></h2>
+                    <span class="broadcast-meta" id="liveMeta"></span>
+                </div>
+                <button class="btn-ghost" id="btnBackFromLive" type="button" data-i18n="mesh.backToWelcome"></button>
             </header>
-            <div class="drawer-body live-body">
+            <div class="card live-shell live-body">
                 <div class="live-browse" id="liveBrowse">
                     <p class="hint" id="drawerEmpty" data-i18n="mesh.drawerEmpty"></p>
                     <ul class="live-grid" id="drawerList"></ul>
@@ -284,8 +281,8 @@
                     </div>
                 </div>
             </div>
-        </div>
-    </div>
+        </section>
+    </main>
 
     <script src="../node_modules/socket.io-client/dist/socket.io.min.js"></script>
     <script src="../src/media/adaptive-quality.js"></script>

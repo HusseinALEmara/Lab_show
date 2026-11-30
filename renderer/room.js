@@ -17,7 +17,7 @@
 
     const dom = Object.fromEntries([
         'roomTitle', 'roomMeta', 'livePill', 'stageVideo', 'waitingNote', 'mixAudio',
-        'shareCard', 'roomCode', 'copyRoomCode', 'roomLink', 'copyRoomLink', 'roomReach',
+        'shareCard', 'roomLink', 'copyRoomLink', 'roomReach',
         'commentList', 'noComments', 'commentForm', 'commentInput', 'micBtn', 'endBtn',
         'btnRoomCast', 'roomStatus', 'participantsHeading', 'participantList'
     ].map((id) => [id, $(id)]));
@@ -142,8 +142,6 @@
         renderParticipants();
         updateMicButton();
     });
-    dom.copyRoomCode.addEventListener('click', () => navigator.clipboard.writeText(dom.roomCode.textContent)
-        .then(() => setStatus('recv.copied', 'ok'), () => setStatus('recv.copyFailed', 'err')));
     dom.copyRoomLink.addEventListener('click', () => navigator.clipboard.writeText(dom.roomLink.textContent)
         .then(() => setStatus('recv.copied', 'ok'), () => setStatus('recv.copyFailed', 'err')));
 
@@ -367,7 +365,6 @@
         if (!room) return;
         dom.shareCard.hidden = false;
         dom.roomTitle.textContent = room.title;
-        dom.roomCode.textContent = room.code;
         dom.roomLink.textContent = room.link;
         const reachKey = `reach.${room.reachability || 'lan'}`;
         dom.roomReach.hidden = !t(reachKey);
@@ -422,7 +419,8 @@
                     title: params.get('title'),
                     networkMode: mode,
                     durationMinutes: Number(params.get('duration')) || 180,
-                    ownerName: params.get('name')
+                    ownerName: params.get('name'),
+                    code: params.get('code')
                 };
                 // When this window belongs to a link already created on the main page,
                 // reuse that code, password and limit instead of making a second room.

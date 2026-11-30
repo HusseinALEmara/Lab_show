@@ -10,6 +10,7 @@ const { findHostByCodeOnLan } = require('../src/network/discovery');
 const { connect, ask, nextEvent, receivesWithin } = require('./helpers');
 
 const RENDERER_LINK_CODE = /^(?:\d{6}|[A-Z2-9]{12})$/;
+const CHOSEN_CODE = 'ABCDEFGHJKLM';
 
 async function startNode(options = {}) {
     const node = createLocalHostNode(options);
@@ -30,7 +31,7 @@ async function startNode(options = {}) {
 async function teacherWithSession(ctx, payload = { durationMinutes: 60 }) {
     const teacher = await ctx.open();
     assert.deepEqual(await ask(teacher, 'host:register', { secret: ctx.info.hostSecret }), { ok: true });
-    const created = await ask(teacher, 'host:create', payload, 10000);
+    const created = await ask(teacher, 'host:create', { code: CHOSEN_CODE, ...payload }, 10000);
     assert.equal(created.ok, true, created.message);
     return { teacher, session: created.session };
 }
@@ -44,6 +45,25 @@ async function sharingStudent(ctx, code, title, extra = {}) {
     await preview;
     return { student, id: joined.studentId };
 }
+
+test('the link creator must type a valid code; the device never invents one', async () => {
+    const ctx = await startNode();
+    try {
+        const teacher = await ctx.open();
+        assert.deepEqual(await ask(teacher, 'host:register', { secret: ctx.info.hostSecret }), { ok: true });
+        const missing = await ask(teacher, 'host:create', { durationMinutes: 20 });
+        assert.equal(missing.ok, false);
+        assert.equal(missing.error, 'bad-code', 'no link without a code the creator typed');
+        const invalid = await ask(teacher, 'host:create', { code: 'ABC', durationMinutes: 20 });
+        assert.equal(invalid.error, 'bad-code');
+        const created = await ask(teacher, 'host:create', { code: 'z2y2x2w2v2u2', durationMinutes: 20 });
+        assert.equal(created.ok, true, created.message);
+        assert.equal(created.session.code, 'Z2Y2X2W2V2U2', 'the typed code is used exactly');
+        assert.match(created.session.code, RENDERER_LINK_CODE);
+    } finally {
+        await ctx.close();
+    }
+});
 
 test('the node starts with a port, its addresses and a fresh 64-character host secret', async () => {
     const a = createLocalHostNode();
@@ -267,7 +287,7 @@ test('global mode needs a valid unique name', async () => {
     try {
         const teacher = await ctx.open();
         await ask(teacher, 'host:register', { secret: ctx.info.hostSecret });
-        const refused = await ask(teacher, 'host:create', { networkMode: 'global', username: 'a b' });
+        const refused = await ask(teacher, 'host:create', { code: CHOSEN_CODE, networkMode: 'global', username: 'a b' });
         assert.equal(refused.ok, false);
     } finally {
         await ctx.close();
@@ -315,7 +335,7 @@ test('creating a code does not collide with its own UDP probe', async () => {
         const teacher = await ctx.open();
         await ask(teacher, 'host:register', { secret: ctx.info.hostSecret });
         const started = Date.now();
-        const created = await ask(teacher, 'host:create', { durationMinutes: 20 }, 10000);
+        const created = await ask(teacher, 'host:create', { code: CHOSEN_CODE, durationMinutes: 20 }, 10000);
         const elapsed = Date.now() - started;
         assert.equal(created.ok, true);
         assert.ok(elapsed < 1000, `code created in ${elapsed} ms`);
@@ -443,7 +463,7 @@ test('local code: the router is not asked', async () => {
 async function ownerWithRoom(ctx, payload = { title: 'Lecture', networkMode: 'local', ownerName: 'Host A' }) {
     const owner = await ctx.open();
     assert.deepEqual(await ask(owner, 'room:owner', { secret: ctx.info.hostSecret }), { ok: true });
-    const created = await ask(owner, 'room:create', payload, 10000);
+    const created = await ask(owner, 'room:create', { code: CHOSEN_CODE, ...payload }, 10000);
     assert.equal(created.ok, true, created.message);
     return { owner, room: created.room };
 }
@@ -475,7 +495,7 @@ test('one session is the same entity as its single public broadcast', async () =
         const hostSocket = await ctx.open();
         assert.deepEqual(await ask(hostSocket, 'host:register', { secret: ctx.info.hostSecret }), { ok: true });
         const created = await ask(hostSocket, 'host:create', {
-            title: 'Shared lab', durationMinutes: 60, networkMode: 'local',
+            code: CHOSEN_CODE, title: 'Shared lab', durationMinutes: 60, networkMode: 'local',
             username: 'Host', password: 'PASS1234', maxViewers: 20,
             broadcastMode: 'single', publicMaxViewers: 0, protocolVersion: 3
         }, 10000);
@@ -684,7 +704,7 @@ test('room: removing a viewer, ending, and the owner leaving', async () => {
         const late = await ctx.open();
         assert.equal((await ask(late, 'room:join', { code: room.code, token: 'X' })).error, 'no-room');
 
-        const second = await ask(owner, 'room:create', { title: 'Again' }, 10000);
+        const second = await ask(owner, 'room:create', { code: 'ABCDEF234567', title: 'Again' }, 10000);
         const c = await viewer(ctx, second.room, 'C');
         const gone = nextEvent(c.socket, 'room:ended');
         owner.disconnect();
@@ -698,7 +718,9 @@ test('a device can receive private broadcasts and run a public broadcast at the 
     const ctx = await startNode();
     try {
         const { teacher, session } = await teacherWithSession(ctx);
-        const { room } = await ownerWithRoom(ctx);
+        const { room } = await ownerWithRoom(ctx, {
+            title: 'Lecture', networkMode: 'local', ownerName: 'Host A', code: 'ABCDEF234567'
+        });
         const sender = await sharingStudent(ctx, session.code, 'Sender');
         const watcher = await viewer(ctx, room, 'Watcher');
         assert.notEqual(session.code, room.code);
@@ -894,7 +916,7 @@ test('joining a password-protected session needs the right password', async () =
     try {
         const host = await ctx.open();
         assert.equal((await ask(host, 'host:register', { secret: ctx.info.hostSecret })).ok, true);
-        const created = await ask(host, 'host:create', { durationMinutes: 60, password: 'abc12345' });
+        const created = await ask(host, 'host:create', { code: CHOSEN_CODE, durationMinutes: 60, password: 'abc12345' });
         assert.equal(created.ok, true);
         assert.equal(new URL(created.session.globalUrl).searchParams.has('p'), false,
             'the password is checked on this device, not handed out in the link');

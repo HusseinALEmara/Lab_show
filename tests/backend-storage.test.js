@@ -42,7 +42,7 @@ test('back end runs in its own process: the windows reach it only through its po
         const window = await connect(ready.info.port);
         assert.equal((await ask(window, 'host:register', { secret })).ok, true);
         assert.equal((await ask(window, 'host:register', { secret: 'b'.repeat(64) })).ok, false);
-        const created = await ask(window, 'host:create', { durationMinutes: 20 }, 10000);
+        const created = await ask(window, 'host:create', { code: 'ABCDEFGHJKLM', durationMinutes: 20 }, 10000);
         assert.equal(created.ok, true);
         window.disconnect();
 

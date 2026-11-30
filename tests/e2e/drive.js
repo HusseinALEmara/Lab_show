@@ -140,6 +140,7 @@ const commands = {
     async createReceive(browser) {
         const page = await pageMatching(browser, 'index.html');
         await page.click(`#networkModeSelect button[data-mode="${args.mode || 'local'}"]`);
+        await page.fill('#meshCode', args.code || 'ABCDEF234567');
         await page.click('#generateBtn');
         await page.waitForSelector('#generatedBox:not([hidden])', { timeout: 30000 });
         return {

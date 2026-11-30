@@ -223,17 +223,21 @@ test('the interface loads the files the installer ships', () => {
     }
 });
 
-test('the host has one live window for the broadcasts sent through their link', () => {
+test('live broadcasts are a page reached by one fixed home button with a back button', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
     const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'app.js'), 'utf8');
-    assert.match(html, /id="btnViewIncoming"/);
-    assert.doesNotMatch(html, /id="btnCurrentBroadcasts"/, 'the redundant button is gone');
-    assert.match(app, /btnViewIncoming\.addEventListener\('click', \(\) => openBroadcastsDrawer\(true\)\)/);
-    assert.match(app, /btnViewLive\.addEventListener\('click', \(\) => openBroadcastsDrawer\(true\)\)/);
+    assert.match(html, /class="pane welcome-pane"/);
+    assert.match(html, /class="pane live-pane" id="livePage"/, 'live broadcasts are a real page');
+    assert.match(html, /id="btnOpenLive"/, 'the fixed home button exists');
+    assert.match(html, /id="btnBackFromLive"/, 'the live page has a back button');
+    assert.doesNotMatch(html, /class="drawer-backdrop"/, 'no pop-up drawer remains');
+    assert.doesNotMatch(html, /id="btnView(Incoming|Live)"/, 'no extra hidden viewing buttons');
+    assert.match(app, /btnOpenLive\.addEventListener\('click', \(\) => openLivePage\(true\)\)/);
+    assert.match(app, /btnBackFromLive\.addEventListener\('click', \(\) => showPane\('welcome'\)\)/);
     assert.match(app, /socket\.on\('media:video'/);
     assert.match(app, /socket\.on\('webrtc:offer'/);
     assert.match(app, /socket\.emit\('host:answer', \{ studentId: id, answer \}\)/);
-    for (const id of ['broadcastsDrawer', 'liveBrowse', 'drawerEmpty', 'drawerList',
+    for (const id of ['liveBrowse', 'drawerEmpty', 'drawerList',
         'liveWatch', 'drawerVideo', 'drawerVideoTitle', 'drawerSuggestions']) {
         assert.match(html, new RegExp(`id="${id}"`), `${id} exists`);
     }
@@ -241,9 +245,12 @@ test('the host has one live window for the broadcasts sent through their link', 
     assert.match(app, /className = 'live-badge'/, 'live tiles get a live badge');
     assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'styles.css'), 'utf8'),
         /@keyframes live-thumb-move/, 'the thumbnails move');
-    assert.match(app, /function renderDrawer\(\)/);
+    assert.match(app, /function renderLivePage\(\)/);
     assert.match(app, /function selectBroadcast\(entry\)/);
     assert.match(app, /incomingStreams\.get\(String\(student\.id\)\)/, 'each sender keeps its own stream');
+    assert.doesNotMatch(html, /id="sessionSide(Panel|List|Heading|Empty)"/,
+        'the current-viewers panel is gone from the home page');
+    assert.doesNotMatch(app, /renderSidePanel|sessionSidePanel/);
 });
 
 test('the create-link page manages one broadcast with a typed limit and a simple display output', () => {
@@ -254,7 +261,7 @@ test('the create-link page manages one broadcast with a typed limit and a simple
     const roomHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'room.html'), 'utf8');
     const room = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'room.js'), 'utf8');
     for (const id of [
-        'meshBroadcastKind', 'meshUnlimited', 'sessionSideList',
+        'meshBroadcastKind', 'meshUnlimited', 'btnOpenLive',
         'btnDrawerFullscreen', 'btnDrawerCast', 'btnRoomCast'
     ]) assert.match(html + roomHtml, new RegExp(`id="${id}"`), `${id} exists`);
     assert.doesNotMatch(html, /id="btnCurrentBroadcasts"/, 'the redundant current-broadcast button is removed');
@@ -279,6 +286,26 @@ test('the create-link page manages one broadcast with a typed limit and a simple
     assert.match(room, /btnRoomCast\.addEventListener/);
 });
 
+test('the creator types the code; no random code or generated-code display remains', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
+    const roomHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'room.html'), 'utf8');
+    const room = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'room.js'), 'utf8');
+    const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'app.js'), 'utf8');
+    const server = fs.readFileSync(path.join(__dirname, '..', 'src', 'network', 'server.js'), 'utf8');
+    const i18n = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'i18n.js'), 'utf8');
+    assert.match(html, /id="meshCode"[^>]*type="text"/, 'the creator enters the code');
+    assert.match(app, /MANUAL_CODE_PATTERN = \/\^\(\?:\\d\{6\}\|\[A-Z2-9\]\{12\}\)\$\//);
+    assert.match(app, /if \(!MANUAL_CODE_PATTERN\.test\(code\)\)/, 'an empty or bad code stops creation');
+    assert.match(app, /^\s+code,$/m, 'the typed code is sent to the server');
+    assert.match(server, /reserveChosenCode\(requestedCode\)/, 'the server uses the supplied code');
+    assert.doesNotMatch(server, /reserveUniqueCode/, 'no random session code is made');
+    assert.doesNotMatch(roomHtml, /id="(roomCode|copyRoomCode)"/, 'the broadcast page shows no generated code');
+    assert.doesNotMatch(room, /roomCode|copyRoomCode/);
+    assert.doesNotMatch(i18n, /recv\.generate/, 'the generate-code action is gone');
+    assert.match(i18n, /'mesh\.code': 'رمز البث \(تكتبه أنت\)'/);
+    assert.match(i18n, /'mesh\.code': 'Broadcast code \(you type it\)'/);
+});
+
 test('a link starts the broadcast immediately and keeps the password off the link', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
     const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'app.js'), 'utf8');
@@ -289,7 +316,9 @@ test('a link starts the broadcast immediately and keeps the password off the lin
     assert.doesNotMatch(html, /id="btnOpenRoom"/, 'no separate public-broadcast start button');
     assert.match(app, /startScreenBroadcast\(\)/, 'sharing begins when the person joins');
     assert.match(app, /openBroadcastWindow\(title\)/, 'the single broadcast opens with the link');
-    assert.match(app, /openBroadcastsDrawer\(true\)/);
+    assert.doesNotMatch(app, /openBroadcastsDrawer\(true\)/, 'creating a link does not pop open a page');
+    assert.match(app, /btnOpenLive\.addEventListener/, 'viewing is started from the fixed home button');
+    assert.match(app, /mode === 'global' \? 180000 : 20000/, 'a global link waits for its tunnel');
     assert.match(app, /publicReach === false/, 'a local-only fallback is never shown as global');
     assert.doesNotMatch(app, /p=\$\{/, 'no password is appended to a link');
     assert.doesNotMatch(links, /params\.set\('p'/, 'links never carry a password');
@@ -297,7 +326,7 @@ test('a link starts the broadcast immediately and keeps the password off the lin
     assert.doesNotMatch(i18n, /mesh\.currentBroadcasts/, 'the removed window label is gone');
     assert.doesNotMatch(i18n, /send\.titlePh/, 'the title field has no example text');
     assert.doesNotMatch(html, /id="meshTitle"[^>]*placeholder/, 'the title field has no placeholder');
-    assert.match(i18n, /'mesh\.viewIncoming': 'استقبال بثوث'/);
+    assert.match(i18n, /'mesh\.drawerBrowse': 'البثوث المباشرة'/, 'the fixed button names the live page');
     assert.match(i18n, /'mesh\.modeLocal': 'محلي'/, 'the local button has no parenthesis');
     assert.match(i18n, /'mesh\.modeLocal': 'Local'/);
     assert.match(i18n, /'mesh\.modeGlobal': 'عالمي'/, 'the global button has no parenthesis');

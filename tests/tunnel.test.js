@@ -60,10 +60,25 @@ test('a quick tunnel is not handed out before it is registered and its name reso
     });
     await assert.rejects(onlyUrl.start(), /in time/, 'no "registered" line yet: not ready');
     const noDns = createTunnel({
-        binary: 'x', localPort: 1, dnsCheck: async () => false,
+        binary: 'x', localPort: 1, startTimeoutMs: 300, dnsCheck: async () => false,
         spawnFn: fakeSpawn(['INF |  https://ghost-name.trycloudflare.com  |', 'INF Registered tunnel connection connIndex=0']).spawnFn
     });
     await assert.rejects(noDns.start(), /DNS/);
+});
+
+test('a registered tunnel is retried until its name resolves inside the startup window', async () => {
+    let checks = 0;
+    const fake = fakeSpawn([
+        'INF |  https://late-name.trycloudflare.com  |',
+        'INF Registered tunnel connection connIndex=0'
+    ]);
+    const tunnel = createTunnel({
+        binary: 'cloudflared', localPort: 47800, startTimeoutMs: 5000, spawnFn: fake.spawnFn,
+        dnsCheck: async () => { checks += 1; return checks >= 3; }
+    });
+    assert.equal(await tunnel.start(), 'https://late-name.trycloudflare.com');
+    assert.equal(checks, 3, 'an early DNS miss did not discard a working tunnel');
+    tunnel.stop();
 });
 
 test('tunnel failures are reported, not hidden', async () => {
@@ -92,7 +107,8 @@ test('the public address is checked with the device DNS first, then Cloudflare',
             };
             return resolver;
         };
-        return { calls, ok: await waitForDns('quick.trycloudflare.com', { timeoutMs: 1000, makeResolver }) };
+        const lookup = async () => { throw new Error('the OS does not know it yet'); };
+        return { calls, ok: await waitForDns('quick.trycloudflare.com', { timeoutMs: 1000, makeResolver, lookup }) };
     }
     const deviceDns = await resolveWith(true);
     assert.equal(deviceDns.ok, true);
@@ -102,6 +118,20 @@ test('the public address is checked with the device DNS first, then Cloudflare',
     assert.equal(fallback.ok, true, 'Cloudflare is still used when the device DNS is blocked');
     assert.equal(fallback.calls.length, 2);
     assert.equal(fallback.calls[1].servers[0], '1.1.1.1');
+});
+
+test('the operating system resolver is also tried, so a stale c-ares cache cannot hide a live tunnel', async () => {
+    let lookups = 0;
+    const makeResolver = () => ({
+        setServers() {},
+        resolve4: async () => { throw new Error('stale negative cache'); }
+    });
+    const ok = await waitForDns('quick.trycloudflare.com', {
+        timeoutMs: 1000, makeResolver,
+        lookup: async () => { lookups += 1; return { address: '203.0.113.11', family: 4 }; }
+    });
+    assert.equal(ok, true);
+    assert.equal(lookups, 1, 'a live name is accepted by the OS resolver at once');
 });
 
 test('.env: keys, comments, quotes; nothing else is read', () => {

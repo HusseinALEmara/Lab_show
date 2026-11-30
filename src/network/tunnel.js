@@ -23,7 +23,8 @@ const REGISTERED = /Registered tunnel connection|Connection [0-9a-f-]+ registere
 async function waitForDns(hostname, {
     timeoutMs = 40000,
     servers = ['1.1.1.1', '1.0.0.1'],
-    makeResolver = () => new dns.promises.Resolver({ timeout: 3000, tries: 1 })
+    makeResolver = () => new dns.promises.Resolver({ timeout: 3000, tries: 1 }),
+    lookup = dns.promises.lookup
 } = {}) {
     const system = makeResolver();
     const cloudflare = makeResolver();
@@ -31,6 +32,13 @@ async function waitForDns(hostname, {
     const resolvers = [system, cloudflare];
     const until = Date.now() + timeoutMs;
     while (Date.now() < until) {
+        // getaddrinfo uses the operating system's own cache and hosts file, which
+        // can know the new tunnel name even when a c-ares resolver remembers a
+        // stale "no such name". Try it before the direct resolvers.
+        try {
+            const found = await lookup(hostname, { family: 4 });
+            if (found && (found.address || (Array.isArray(found) && found.length))) return true;
+        } catch (error) { /* not in the OS resolver yet */ }
         for (const resolver of resolvers) {
             try {
                 const addresses = await resolver.resolve4(hostname);
@@ -70,8 +78,10 @@ function createTunnel({
         if (url) return Promise.resolve(url);
         if (starting) return starting;
         stopping = false;
+        const startedAt = Date.now();
         starting = new Promise((resolve, reject) => {
             let settled = false;
+            let dnsFailure = null;
             const finish = (error, value) => {
                 if (settled) return;
                 settled = true;
@@ -85,7 +95,7 @@ function createTunnel({
                     resolve(value);
                 }
             };
-            const timer = setTimeout(() => finish(new Error('tunnel did not start in time')), startTimeoutMs);
+            const timer = setTimeout(() => finish(dnsFailure || new Error('tunnel did not start in time')), startTimeoutMs);
             try {
                 child = spawnFn(binary, args(), {
                     windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], cwd,
@@ -101,9 +111,32 @@ function createTunnel({
             const tryFinish = async () => {
                 if (!quickUrl || !registered || checking || settled) return;
                 checking = true;
-                const ok = await dnsCheck(new URL(quickUrl).hostname);
-                if (ok) finish(null, quickUrl);
-                else finish(new Error('tunnel address did not appear in DNS'));
+                const remaining = startTimeoutMs - (Date.now() - startedAt);
+                if (remaining <= 0) return;
+                let ok = false;
+                try {
+                    ok = await dnsCheck(new URL(quickUrl).hostname, {
+                        timeoutMs: Math.max(1, Math.min(40000, remaining))
+                    });
+                } catch (error) {
+                    dnsFailure = error;
+                }
+                if (settled) return;
+                if (ok) {
+                    dnsFailure = null;
+                    finish(null, quickUrl);
+                    return;
+                }
+                dnsFailure = new Error('tunnel address did not appear in DNS');
+                // A fresh quick-tunnel name can stay missing from one resolver for a
+                // while. Keep trying until the whole bounded startup window ends
+                // instead of abandoning a tunnel that is already registered.
+                if (Date.now() - startedAt < startTimeoutMs) {
+                    setTimeout(() => { checking = false; tryFinish(); }, 1000);
+                } else {
+                    checking = false;
+                    finish(dnsFailure);
+                }
             };
             const onOutput = (chunk) => {
                 const text = chunk.toString();
