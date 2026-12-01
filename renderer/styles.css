@@ -823,3 +823,8 @@ body > .settings-fab {
 @media (prefers-reduced-motion: reduce) {
     .live-thumb, .live-badge { animation: none; }
 }
+
+/* Password fields: hidden by default, with a button to show what was typed. */
+.pw-row { display: flex; gap: 0.4rem; align-items: stretch; }
+.pw-row .title-input { flex: 1; min-width: 0; }
+.pw-toggle { white-space: nowrap; }

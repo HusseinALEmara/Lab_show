@@ -1,5 +1,4 @@
 const http = require('node:http');
-const os = require('node:os');
 const dgram = require('node:dgram');
 const crypto = require('node:crypto');
 const express = require('express');
@@ -14,6 +13,9 @@ const { isAllowedControlKey } = require('../security/keyboard-controls');
 const { buildLink } = require('./links');
 const { createTurnServer } = require('./turn-server');
 const { MESSAGES } = require('./errors');
+const { renderJoinPage } = require('./join-page');
+const { UDP_DISCOVERY_PORT, probeCodeOnLan } = require('./lan-probe');
+const { isMediaChunk, safeCallback, fail, safePayload, on } = require('./socket-helpers');
 const {
     isLoopbackAddress, stripIpv6Prefix, secretsMatch, isOnLocalSubnet, getLocalIPs, clientAddress
 } = require('./net-utils');
@@ -21,91 +23,6 @@ const { createTrafficLimiter } = require('../security/traffic-limiter');
 const { createAttemptLimiter } = require('../security/attempt-limiter');
 const { validatePassword } = require('../security/password-policy');
 
-const UDP_DISCOVERY_PORT = 41234;
-const CODE_PROBE_TIMEOUT_MS = 350;
-
-
-// An encoded media chunk: small metadata and a binary payload of at most 2 MB.
-function isMediaChunk(meta, data) {
-    return Boolean(meta && typeof meta === 'object' && (meta.type === 'key' || meta.type === 'delta' || meta.type === 'audio') &&
-        Number.isFinite(meta.ts) && (Buffer.isBuffer(data) || data instanceof ArrayBuffer) && data.byteLength > 0 &&
-        data.byteLength <= 2 * 1024 * 1024);
-}
-
-function safeCallback(callback, payload) {
-    if (typeof callback === 'function') callback(payload);
-}
-
-function fail(callback, error) {
-    safeCallback(callback, { ok: false, error, message: MESSAGES[error] || error });
-}
-
-// Every signaling event goes through here: a malformed payload (notably `null`,
-// which bypasses a `= {}` default) becomes an empty object, and any handler
-// exception is answered instead of crashing the whole signaling process.
-function safePayload(value) {
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-}
-
-function on(socket, event, handler) {
-    socket.on(event, (...args) => {
-        const callback = args.find((arg) => typeof arg === 'function');
-        // A callback-only emit (host:register) must keep its function in slot 0.
-        if (args.length && typeof args[0] !== 'function') args[0] = safePayload(args[0]);
-        const report = (error) => {
-            console.error(`[lab-show] signaling event ${event} failed:`, error && error.message);
-            fail(callback, 'bad-request');
-        };
-        try {
-            const result = handler(...args);
-            // Async handlers (create/register) must not become unhandled rejections.
-            if (result && typeof result.catch === 'function') result.catch(report);
-            return result;
-        } catch (error) {
-            report(error);
-        }
-    });
-}
-
-function broadcastUdp(socket, payload) {
-    const packet = Buffer.from(payload);
-    socket.send(packet, UDP_DISCOVERY_PORT, '255.255.255.255');
-    for (const interfaces of Object.values(os.networkInterfaces())) {
-        for (const iface of interfaces || []) {
-            if (iface.family !== 'IPv4' || iface.internal || !iface.netmask) continue;
-            const ip = iface.address.split('.').map(Number);
-            const mask = iface.netmask.split('.').map(Number);
-            const bcast = ip.map((part, i) => (part | (~mask[i] & 255))).join('.');
-            socket.send(packet, UDP_DISCOVERY_PORT, bcast);
-        }
-    }
-}
-
-// onBound receives the probe's local UDP port, so this node's own responder can
-// recognise (and ignore) its own probe instead of reporting every code as taken.
-function probeCodeOnLan(code, onBound = () => {}) {
-    return new Promise((resolve) => {
-        const probe = dgram.createSocket('udp4');
-        let done = false;
-        const finish = (taken) => {
-            if (done) return;
-            done = true;
-            clearTimeout(timer);
-            try { probe.close(); } catch { /* already closed */ }
-            resolve(taken);
-        };
-        const timer = setTimeout(() => finish(false), CODE_PROBE_TIMEOUT_MS);
-        probe.on('message', (msg) => {
-            if (msg.toString() === `LAB_SHOW_CODE_TAKEN:${code}`) finish(true);
-        });
-        probe.on('error', () => finish(false));
-        probe.bind(() => {
-            probe.setBroadcast(true);
-            onBound(probe.address().port);
-            broadcastUdp(probe, `LAB_SHOW_CHECK_CODE:${code}`);
-        });
-    });
-}
 
 // This device is the server of its own broadcasts and receptions. Two independent
 // parts share it:
@@ -137,26 +54,11 @@ function createLocalHostNode({
     joinLimits = {}
 } = {}) {
     const app = express();
-    // The page a session link opens in a browser: proof that the link really reaches
-    // this device, and what to do with it. No script, no data beyond the code.
+    // The page a session link opens in a browser (see join-page.js).
     app.get('/j', (request, response) => {
-        const code = String(request.query.c || '').replace(/[^A-Z0-9]/gi, '').slice(0, 12);
-        response.set({
-            'Content-Type': 'text/html; charset=utf-8',
-            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
-            'X-Content-Type-Options': 'nosniff',
-            'Referrer-Policy': 'no-referrer',
-            'Cache-Control': 'no-store'
-        });
-        response.send(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Lab show</title>
-<style>body{font-family:system-ui,Segoe UI,Tahoma,sans-serif;background:#050707;color:#eef3f2;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}
-main{max-width:520px;background:#0d1415;border:1px solid #1f3436;border-radius:14px;padding:24px;line-height:1.8}
-code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-spacing:3px}p[dir=ltr]{text-align:left}</style></head>
-<body><main><h1>Lab show</h1>
-<p>هذا رابط جلسة على جهاز يعمل الآن. افتح تطبيق Lab show والصق هذا الرابط كاملاً مع الرمز <code>${code}</code>.</p>
-<p dir="ltr">This link points to a device running a Lab show session right now. Open the Lab show app and paste this whole link with the code <code>${code}</code>.</p>
-</main></body></html>`);
+        const page = renderJoinPage(request.query.c);
+        response.set(page.headers);
+        response.send(page.html);
     });
     app.get('/health', (request, response) => response.json({ ok: true }));
     const httpServer = http.createServer(app);

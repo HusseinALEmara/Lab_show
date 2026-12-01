@@ -68,8 +68,12 @@
                     </div>
                     <div class="field">
                         <label class="field-label" for="meshPassword" data-i18n="mesh.password"></label>
-                        <input id="meshPassword" class="title-input ltr" type="text" maxlength="32" autocomplete="off"
-                            data-i18n-placeholder="mesh.passwordPh" />
+                        <div class="pw-row">
+                            <input id="meshPassword" class="title-input ltr" type="password" maxlength="32"
+                                autocomplete="new-password" data-i18n-placeholder="mesh.passwordPh" />
+                            <button type="button" class="btn-ghost small pw-toggle" data-pw-for="meshPassword"
+                                data-i18n="pw.show"></button>
+                        </div>
                     </div>
                 </div>
 
@@ -142,8 +146,12 @@
                 <div class="form-row">
                     <div class="field">
                         <label class="field-label" for="meshJoinPassword" data-i18n="mesh.password"></label>
-                        <input id="meshJoinPassword" class="title-input ltr" type="text" maxlength="32"
-                            autocomplete="off" data-i18n-placeholder="mesh.passwordPh" />
+                        <div class="pw-row">
+                            <input id="meshJoinPassword" class="title-input ltr" type="password" maxlength="32"
+                                autocomplete="off" data-i18n-placeholder="mesh.passwordPh" />
+                            <button type="button" class="btn-ghost small pw-toggle" data-pw-for="meshJoinPassword"
+                                data-i18n="pw.show"></button>
+                        </div>
                     </div>
                     <div class="field">
                         <label class="field-label" for="meshJoinName" data-i18n="join.name"></label>

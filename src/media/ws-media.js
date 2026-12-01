@@ -8,6 +8,9 @@
 
     const VIDEO_CODEC = 'vp8';
     const KEY_INTERVAL_MS = 2000;
+    // Voice over the WebSocket path. 32 kbit/s was audibly thin on a good microphone; 48
+    // keeps speech clean at a cost of about 2 KB/s per listener.
+    const AUDIO_BITRATE = 48000;
 
     function evenSize(width, height, maxWidth) {
         const scale = Math.min(1, maxWidth / width);
@@ -208,7 +211,7 @@
                             },
                             error: (error) => console.error('audio encoder', error)
                         });
-                        encoder.configure({ codec: 'opus', sampleRate: data.sampleRate, numberOfChannels: data.numberOfChannels, bitrate: 32000 });
+                        encoder.configure({ codec: 'opus', sampleRate: data.sampleRate, numberOfChannels: data.numberOfChannels, bitrate: AUDIO_BITRATE });
                     }
                     if (!isBacklogged()) encoder.encode(data);
                 } finally {

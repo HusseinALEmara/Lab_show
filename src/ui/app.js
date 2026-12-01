@@ -99,6 +99,18 @@
     // ---------- State ----------
     let hostInfo = null;
     let socket = null;
+    // Show / hide a password field (the text of the button follows the state).
+    document.querySelectorAll('.pw-toggle').forEach((button) => {
+        const field = $(button.dataset.pwFor);
+        if (!field) return;
+        button.addEventListener('click', () => {
+            const reveal = field.type === 'password';
+            field.type = reveal ? 'text' : 'password';
+            button.dataset.i18n = reveal ? 'pw.hide' : 'pw.show';
+            setText(button, button.dataset.i18n);
+        });
+    });
+
     let myRole = null; // 'host' | 'broadcaster' | 'viewer' | 'relay'
     let myStudentId = null;
     let sessionCode = null;

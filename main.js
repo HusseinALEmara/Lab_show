@@ -17,7 +17,7 @@ const {
 
 const { utilityProcess } = require('electron');
 const crypto = require('node:crypto');
-const { createNotificationGuard } = require('./src/security/notifications');
+const { createNotificationGuard, createFileBackup } = require('./src/security/notifications');
 const { parseEnv } = require('./src/network/tunnel');
 const { chooseDataRoot, dataPaths, migrateFrom } = require('./src/config/app-storage');
 const fs = require('node:fs');
@@ -78,7 +78,11 @@ let isQuitting = false;
 let outgoingState = { sharing: false, paused: false, controlEnabled: false };
 let roomOwnerWindow = null;
 const roomWindows = new Set();
-const notificationGuard = createNotificationGuard();
+// The user's own notification setting is also kept on disk while hidden, so a crash or a
+// power cut cannot leave their notifications switched off (recovered at start-up).
+const notificationGuard = createNotificationGuard({
+    backup: createFileBackup(path.join(app.getPath('userData'), 'notification-backup.json'))
+});
 
 // Public STUN servers only tell each device its own internet address so the two can
 // connect directly; the picture never passes through them. LABSHOW_STUN_URLS
@@ -509,6 +513,7 @@ app.whenReady().then(async () => {
         try { fs.rmdirSync(DEFAULT_USER_DATA); } catch { /* absent or not empty */ }
     }
     loadSettings();
+    notificationGuard.recover().catch(() => {});
     // Screen capture needs an explicit, native confirmation. The main process never
     // auto-grants a display to a renderer just because it asked for one.
     session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {

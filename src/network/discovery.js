@@ -1,6 +1,6 @@
 const dgram = require('node:dgram');
 const os = require('node:os');
-const { UDP_DISCOVERY_PORT } = require('./server');
+const { UDP_DISCOVERY_PORT } = require('./lan-probe');
 
 // Finds, on the local network, the device that owns a receiving code: a UDP broadcast
 // "who has CODE?", answered with that device's port. Returns { ip, port } or null.
