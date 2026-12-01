@@ -13,39 +13,17 @@ const { normalizeCode, isValidCode, generateSessionCode } = require('../config/s
 const { isAllowedControlKey } = require('../security/keyboard-controls');
 const { buildLink } = require('./links');
 const { createTurnServer } = require('./turn-server');
+const { MESSAGES } = require('./errors');
+const {
+    isLoopbackAddress, stripIpv6Prefix, secretsMatch, isOnLocalSubnet, getLocalIPs, clientAddress
+} = require('./net-utils');
+const { createTrafficLimiter } = require('../security/traffic-limiter');
+const { createAttemptLimiter } = require('../security/attempt-limiter');
+const { validatePassword } = require('../security/password-policy');
 
 const UDP_DISCOVERY_PORT = 41234;
 const CODE_PROBE_TIMEOUT_MS = 350;
 
-// Every refusal carries a stable `error` key (translated by the interface) and an
-// Arabic `message` kept for older clients.
-const MESSAGES = {
-    'host-only': 'هذا الإجراء متاح من نافذة التطبيق على هذا الجهاز فقط.',
-    'bad-code': 'الرمز غير صحيح أو منتهي.',
-    'code-taken': 'هذا الرمز مستخدم بالفعل؛ اختر رمزاً آخر.',
-    'bad-password': 'كلمة السر غير صحيحة.',
-    'incompatible': 'إصدارات التطبيق غير متوافقة؛ حدّث كلا الجهازين إلى النسخة نفسها.',
-    'global-auth': 'رابط الجلسة غير صالح لهذا الرمز.',
-    'bad-name': 'أدخل اسماً من 3 إلى 32 حرفاً أو رقماً.',
-    'no-active-share': 'لا توجد مشاركة نشطة.',
-    'start-sharing-first': 'ابدأ بث الشاشة أولاً.',
-    'control-local-only': 'التحكم بالمفاتيح متاح داخل الشبكة المحلية فقط، وممنوع في الوضع العالمي.',
-    'not-broadcasting': 'هذا البث غير متاح حالياً.',
-    'peer-gone': 'لم يعد هذا الجهاز متصلاً.',
-    'key-not-allowed': 'هذا المفتاح غير مسموح.',
-    'control-not-allowed': 'لم يفعّل صاحب البث التحكم.',
-    'session-full': 'وصل البث إلى الحد الأقصى للمشاهدين (20 شخصاً).',
-    'not-in-session': 'لست ضمن هذه الجلسة.',
-    'relay-attach-failed': 'تعذر ربط جهاز الإعادة بالوالد.',
-    'no-public-address': 'تعذر إنشاء رابط عالمي؛ تأكد من اتصال الإنترنت ثم أعد المحاولة.',
-    'no-room': 'لا يوجد بث عمومي بهذا الرمز.',
-    'bad-token': 'رابط البث العمومي غير صالح.',
-    'room-full': 'البث العمومي ممتلئ.',
-    'not-in-room': 'لست داخل هذا البث العمومي.',
-    'empty-comment': 'اكتب تعليقاً أولاً.',
-    'comment-rate': 'تعليقات كثيرة؛ انتظر قليلاً.',
-    'bad-request': 'طلب غير صالح.'
-};
 
 // An encoded media chunk: small metadata and a binary payload of at most 2 MB.
 function isMediaChunk(meta, data) {
@@ -87,54 +65,6 @@ function on(socket, event, handler) {
             report(error);
         }
     });
-}
-
-function isLoopbackAddress(address) {
-    return address === '::1' || address === '127.0.0.1' || address === '::ffff:127.0.0.1';
-}
-
-function stripIpv6Prefix(address) {
-    return typeof address === 'string' && address.startsWith('::ffff:') ? address.slice(7) : address;
-}
-
-// Constant-time comparison of secrets, so their value cannot be guessed byte by byte.
-function secretsMatch(expected, provided) {
-    if (typeof expected !== 'string' || typeof provided !== 'string' || !expected) return false;
-    const a = Buffer.from(expected);
-    const b = Buffer.from(provided);
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-function ipv4ToNumber(address) {
-    if (typeof address !== 'string') return null;
-    const parts = address.split('.').map(Number);
-    if (parts.length !== 4 || parts.some((p) => !Number.isInteger(p) || p < 0 || p > 255)) return null;
-    return parts.reduce((value, part) => ((value << 8) | part) >>> 0, 0);
-}
-
-function isOnLocalSubnet(address) {
-    if (isLoopbackAddress(address)) return true;
-    const remote = ipv4ToNumber(stripIpv6Prefix(address));
-    if (remote === null) return false;
-
-    return Object.values(os.networkInterfaces()).some((interfaces) =>
-        interfaces && interfaces.some((iface) => {
-            if (iface.family !== 'IPv4' || iface.internal || !iface.netmask) return false;
-            const local = ipv4ToNumber(iface.address);
-            const mask = ipv4ToNumber(iface.netmask);
-            return local !== null && mask !== null && (remote & mask) === (local & mask);
-        })
-    );
-}
-
-function getLocalIPs() {
-    const ips = [];
-    for (const interfaces of Object.values(os.networkInterfaces())) {
-        for (const iface of interfaces || []) {
-            if (iface.family === 'IPv4' && !iface.internal) ips.push(iface.address);
-        }
-    }
-    return ips;
 }
 
 function broadcastUdp(socket, payload) {
@@ -200,7 +130,11 @@ function createLocalHostNode({
     extraIceServers = [],
     port = 0,
     udpPort = UDP_DISCOVERY_PORT,
-    turn = true
+    turn = true,
+    // Closes one router port mapping again: (port, 'TCP' | 'UDP') => Promise. Optional.
+    releasePublicEndpoint = null,
+    // Overrides for the join brute-force guard (tests use tiny values).
+    joinLimits = {}
 } = {}) {
     const app = express();
     // The page a session link opens in a browser: proof that the link really reaches
@@ -246,24 +180,25 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
     let sessionRelay = null; // { username, iceServers } for the global receiving session
     let roomRelay = null; // same for the global public broadcast
 
-    // Per-socket ingress budget: media chunks and signaling packets must not be able
-    // to flood the host or the viewers by pushing frames as fast as the socket allows.
-    // Video runs at up to 60 fps (with headroom); the owner mixes one 20 ms voice
-    // stream per WebSocket viewer, so audio has its own budget (50 fps x 20 viewers).
-    const traffic = new Map();
-    function allowTraffic(socketId, bytes = 0, signals = 0, kind = 'video') {
-        const now = Date.now();
-        let entry = traffic.get(socketId);
-        if (!entry || now - entry.start >= 1000) {
-            entry = { start: now, bytes: 0, frames: 0, audio: 0, signals: 0 };
-            traffic.set(socketId, entry);
+    // Per-socket ingress budget (see src/security/traffic-limiter.js).
+    const trafficLimiter = createTrafficLimiter();
+    const allowTraffic = trafficLimiter.allow;
+
+    // Brute-force guard for the two join events (code, link token and password can all
+    // be guessed otherwise). Keyed by the visitor's real address, also through the tunnel.
+    const joinAttempts = createAttemptLimiter(joinLimits);
+    // Only a wrong secret counts; a full session or an old app version is not an attack.
+    const GUESSABLE = new Set(['bad-code', 'bad-password', 'bad-token', 'global-auth']);
+    // Runs `attempt()` (which returns { ok } or { ok: false, error }) behind the guard.
+    function guardedJoin(socket, callback, attempt) {
+        const key = clientAddress(socket.handshake);
+        if (joinAttempts.isLocked(key)) return fail(callback, 'too-many-attempts');
+        const outcome = attempt();
+        if (outcome.ok) joinAttempts.reset(key);
+        else if (GUESSABLE.has(outcome.error) && joinAttempts.fail(key)) {
+            return fail(callback, 'too-many-attempts');
         }
-        entry.bytes += bytes;
-        entry.signals += signals;
-        if (kind === 'audio') entry.audio += 1;
-        else if (bytes > 0) entry.frames += 1;
-        return entry.bytes <= 8 * 1024 * 1024 && entry.signals <= 60 &&
-            (kind === 'audio' ? entry.audio <= 1100 : entry.frames <= 90);
+        return outcome;
     }
 
     function isOwnProbe(rinfo) {
@@ -333,6 +268,11 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
         })();
         const [upnp, webUrl] = await Promise.all([direct, web]);
         const directOk = Boolean(upnp.reachable && upnp.ip && upnp.port);
+        // The https tunnel works, so the link will not carry the plaintext address (see
+        // linkEndpoint). Leaving that router port open would only expose the sign-in
+        // handlers to the whole internet over plain http: close it now. `direct` stays true,
+        // because the UDP relay is mapped separately and still needs a working router.
+        if (directOk && hasHttpsTunnel(webUrl)) await closeDirectPort();
         return {
             endpoint: directOk ? `${upnp.ip}:${upnp.port}` : lanEndpoint,
             webUrl,
@@ -348,8 +288,20 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
     // A global link that already has an HTTPS tunnel must not carry a plaintext
     // direct address: the joiner would try it first and send its token/password
     // over plain HTTP/WS to anyone who can observe the UPnP path.
+    function hasHttpsTunnel(webUrl) {
+        return typeof webUrl === 'string' && /^https:\/\//i.test(webUrl);
+    }
+
     function linkEndpoint(endpoint, webUrl, global) {
-        return global && typeof webUrl === 'string' && /^https:\/\//i.test(webUrl) ? '' : endpoint;
+        return global && hasHttpsTunnel(webUrl) ? '' : endpoint;
+    }
+
+    // Closes the router's TCP mapping of this server's port (never throws).
+    async function closeDirectPort() {
+        if (typeof releasePublicEndpoint !== 'function' || !listeningPort) return;
+        try {
+            await releasePublicEndpoint(listeningPort, 'TCP');
+        } catch (error) { /* the router may already have dropped it */ }
     }
 
     // ---------- receiving session ----------
@@ -381,6 +333,9 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
         store.clear();
         closeRelay(sessionRelay);
         sessionRelay = null;
+        // A global session may have opened the router port; it must not outlive the
+        // session (before this it stayed open until the whole app was closed).
+        if (current.networkMode === 'global') closeDirectPort().catch(() => {});
         // The public broadcast is the same session viewed another way: ending one
         // ends the other, so no stale broadcast survives its code.
         if (rooms.room && rooms.room.code === current.code) endRoom('session-ended');
@@ -441,6 +396,10 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
         rooms.clear();
         closeRelay(roomRelay);
         roomRelay = null;
+        // Same rule as endSession: a global broadcast must not leave the router port open
+        // unless a global session still needs it.
+        const activeSession = store.serialize();
+        if (!activeSession || activeSession.networkMode !== 'global') closeDirectPort().catch(() => {});
         if (roomOwnerSocketId) io.to(roomOwnerSocketId).emit('room:state', null);
         if (hostSocketId) {
             io.to(hostSocketId).emit('room:state', null);
@@ -478,7 +437,8 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
             const single = broadcastMode === 'single';
             const name = String(username || '').trim();
             if (global && name && !USERNAME_PATTERN.test(name)) return fail(callback, 'bad-name');
-            if (password && !/^[A-Za-z0-9_-]{4,32}$/.test(password)) return fail(callback, 'bad-password');
+            const passwordCheck = validatePassword(password);
+            if (!passwordCheck.ok) return fail(callback, passwordCheck.error);
             const reserved = await reserveChosenCode(requestedCode);
             if (!reserved.ok) return fail(callback, reserved.error);
             const code = reserved.code;
@@ -593,26 +553,28 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
         // ----- receiving session: a device sending its screen here -----
 
         on(socket, 'student:join', ({ code, title, username, token, password, protocolVersion } = {}, callback) => {
-            const current = store.serialize();
-            if (current && !isCompatible(protocolVersion, current.protocolVersion)) {
-                return fail(callback, 'incompatible');
-            }
-            if (current && current.networkMode === 'global') {
-                const nameOk = !current.username || String(username || '').trim() === current.username;
-                if (!nameOk || !secretsMatch(current.relayToken, token)) return fail(callback, 'global-auth');
-            }
-            if (current && current.password && !secretsMatch(current.password, String(password || ''))) {
-                return fail(callback, 'bad-password');
-            }
-            // Joining always creates a viewer. The client's `role` is ignored: a
-            // participant must never be able to claim the presenter slot by itself.
-            const result = store.join({ code: normalizeCode(code), title, socketId: socket.id, role: 'viewer', password });
-            if (!result.ok) {
-                if (result.reason === 'session-full') {
-                    return fail(callback, 'session-full');
+            const attempt = guardedJoin(socket, callback, () => {
+                const current = store.serialize();
+                if (current && !isCompatible(protocolVersion, current.protocolVersion)) {
+                    return { ok: false, error: 'incompatible' };
                 }
-                return fail(callback, 'bad-code');
-            }
+                if (current && current.networkMode === 'global') {
+                    const nameOk = !current.username || String(username || '').trim() === current.username;
+                    if (!nameOk || !secretsMatch(current.relayToken, token)) return { ok: false, error: 'global-auth' };
+                }
+                if (current && current.password && !secretsMatch(current.password, String(password || ''))) {
+                    return { ok: false, error: 'bad-password' };
+                }
+                // Joining always creates a viewer. The client's `role` is ignored: a
+                // participant must never be able to claim the presenter slot by itself.
+                const joined = store.join({ code: normalizeCode(code), title, socketId: socket.id, role: 'viewer', password });
+                if (!joined.ok) return { ok: false, error: joined.reason === 'session-full' ? 'session-full' : 'bad-code' };
+                return { ok: true, result: joined };
+            });
+            // guardedJoin already answered a locked client or the attempt that locked it.
+            if (!attempt || attempt.ok === undefined) return;
+            if (!attempt.ok) return fail(callback, attempt.error);
+            const result = attempt.result;
             emitState();
             safeCallback(callback, {
                 ok: true,
@@ -894,9 +856,14 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
         // ----- public broadcast: a viewer -----
 
         on(socket, 'room:join', ({ code, token, name, password, protocolVersion } = {}, callback) => {
-            if (!isCompatible(protocolVersion, PROTOCOL_VERSION)) return fail(callback, 'incompatible');
-            const result = rooms.join({ code, token, name, password, socketId: socket.id });
-            if (!result.ok) return fail(callback, result.error);
+            const attempt = guardedJoin(socket, callback, () => {
+                if (!isCompatible(protocolVersion, PROTOCOL_VERSION)) return { ok: false, error: 'incompatible' };
+                const joined = rooms.join({ code, token, name, password, socketId: socket.id });
+                return joined.ok ? { ok: true, result: joined } : { ok: false, error: joined.error };
+            });
+            if (!attempt || attempt.ok === undefined) return;
+            if (!attempt.ok) return fail(callback, attempt.error);
+            const result = attempt.result;
             socket.join('room');
             const room = rooms.serialize();
             safeCallback(callback, {
@@ -1013,7 +980,7 @@ code{direction:ltr;display:inline-block;color:#9db24d;font-size:1.3rem;letter-sp
         });
 
         on(socket, 'disconnect', () => {
-            traffic.delete(socket.id);
+            trafficLimiter.forget(socket.id);
             if (socket.id === hostSocketId) {
                 hostSocketId = null;
                 // A session whose host is gone cannot be joined or managed: end it

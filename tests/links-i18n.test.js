@@ -124,7 +124,7 @@ test('i18n: every key used by the pages and scripts exists', () => {
 });
 
 test('i18n: every server error has a translation in both languages', () => {
-    const { MESSAGES } = require('../src/network/server');
+    const { MESSAGES } = require('../src/network/errors');
     const { dictionaries } = loadI18n();
     for (const key of Object.keys(MESSAGES)) {
         assert.ok(dictionaries.ar[`err.${key}`], `ar err.${key}`);

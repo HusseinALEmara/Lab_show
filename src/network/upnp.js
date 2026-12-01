@@ -1,6 +1,7 @@
 const dgram = require('node:dgram');
 const http = require('node:http');
 const os = require('node:os');
+const { ipv4ToNumber } = require('./net-utils');
 
 // A minimal UPnP Internet Gateway Device client (UPnP IGD v1/v2, the interface home
 // routers expose for "automatic port forwarding"): find the router with SSDP, ask it
@@ -18,12 +19,6 @@ const SEARCH_TARGETS = [
 ];
 const SERVICE_PATTERN = /urn:schemas-upnp-org:service:WAN(?:IP|PPP)Connection:\d/;
 const LEASE_SECONDS = 7200;
-
-function ipv4ToNumber(address) {
-    const parts = String(address).split('.').map(Number);
-    if (parts.length !== 4 || parts.some((p) => !Number.isInteger(p) || p < 0 || p > 255)) return null;
-    return parts.reduce((value, part) => ((value << 8) | part) >>> 0, 0);
-}
 
 // Addresses that are not reachable from the internet: private ranges, carrier-grade
 // NAT (100.64.0.0/10, the address many mobile and fibre providers give routers),
@@ -267,22 +262,35 @@ function createPortMapper({
         }
     }
 
-    async function release() {
-        const current = Array.from(mappings.values());
-        mappings.clear();
-        for (const mapping of current) {
-            if (mapping.renewTimer) clearInterval(mapping.renewTimer);
-            try {
-                await soap(gateway, 'DeletePortMapping', {
-                    NewRemoteHost: '', NewExternalPort: mapping.externalPort, NewProtocol: mapping.protocol
-                });
-            } catch (error) {
-                /* the router may already have dropped it */
-            }
+    async function removeMapping(mapping) {
+        if (mapping.renewTimer) clearInterval(mapping.renewTimer);
+        try {
+            await soap(gateway, 'DeletePortMapping', {
+                NewRemoteHost: '', NewExternalPort: mapping.externalPort, NewProtocol: mapping.protocol
+            });
+        } catch (error) {
+            /* the router may already have dropped it */
         }
     }
 
-    return { map, release, get mappings() { return Array.from(mappings.values(), (m) => ({ ...m, renewTimer: undefined })); } };
+    // Closes the router port opened for one local port. Returns true when there was one.
+    async function unmap(internalPort, protocol = 'TCP') {
+        protocol = protocol === 'UDP' ? 'UDP' : 'TCP';
+        const key = `${protocol}:${internalPort}`;
+        const mapping = mappings.get(key);
+        if (!mapping) return false;
+        mappings.delete(key);
+        await removeMapping(mapping);
+        return true;
+    }
+
+    async function release() {
+        const current = Array.from(mappings.values());
+        mappings.clear();
+        for (const mapping of current) await removeMapping(mapping);
+    }
+
+    return { map, unmap, release, get mappings() { return Array.from(mappings.values(), (m) => ({ ...m, renewTimer: undefined })); } };
 }
 
 module.exports = { createPortMapper, isNonPublicIPv4, localAddressFor, SEARCH_TARGETS };

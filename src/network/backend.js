@@ -23,6 +23,7 @@ async function start(config) {
         port: config.port || 0,
         extraIceServers: Array.isArray(config.extraIceServers) ? config.extraIceServers : [],
         resolvePublicEndpoint: (port, protocol) => mapper.map(port, protocol),
+        releasePublicEndpoint: (port, protocol) => mapper.unmap(port, protocol),
         resolveWebUrl: async (localPort) => {
             if (config.tunnelOff) return null;
             // A quick tunnel sometimes registers but its name is not visible to the
