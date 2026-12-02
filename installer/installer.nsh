@@ -8,6 +8,9 @@ Var pid
   nsExec::ExecToLog 'taskkill /F /T /IM "${APP_EXECUTABLE_FILENAME}"'
   Pop $0
   Sleep 1000
+  ; electron-builder 26: _CHECK_APP_RUNNING reads $IsPowerShellAvailable, set by this macro
+  ; (its own CHECK_APP_RUNNING calls it first; a custom one must too).
+  !insertmacro IS_POWERSHELL_AVAILABLE
   !insertmacro _CHECK_APP_RUNNING
 !macroend
 

@@ -64,6 +64,25 @@ LAN address for a session member.
   notes link it directly.
 - No language-choice window first: the installer opens on its install screen (Arabic).
 
+- The installer is Arabic only (`nsis.language` 1025, no language window); its first screen is
+  "Choose Installation Options" (read through Windows UI Automation on 2026-12-02), and it sees
+  an existing per-user installation and upgrades it.
+- electron-builder 26 needs `IS_POWERSHELL_AVAILABLE` before `_CHECK_APP_RUNNING` in a custom
+  `customCheckAppRunning` (`installer/installer.nsh`); without it NSIS stops ("warning 6000").
+- The executable now says "Lab show" (product, publisher, version 3.1.0) instead of Electron /
+  GitHub, Inc. (`signAndEditExecutable: true`, `author`). Windows Defender Firewall asks once,
+  the first time the app listens for connections; a per-user install cannot add a firewall rule
+  without administrator rights, so the user answers that one Windows prompt.
+
+## Build and install (founder's computer, 2026-12-02)
+- `dist/Lab-show-Setup.exe`, 136,958,943 bytes, SHA-256
+  `B4119982BF86B256CCE9CFEAD475D2F854FE628FB7E37D16E329A974B059F309`.
+- Installed silently over 3.0.13 (`/S`, exit 0): Windows lists "Lab show 3.1.0", publisher
+  "Lab show"; `cloudflared.exe` and the desktop shortcut are present.
+- The installed app, driven live: local link on 192.168.0.101, capture with no pop-up, bar shown
+  and stopped, no page errors; a global link in 9 s through the tunnel, joined from outside over
+  the internet in 0.75 s; the tunnel process gone after the link ended.
+
 ## Tests
 - `npm run check`: 47 of 47 files parse. `npm test`: 154 of 154 pass, 1 skipped (Playwright).
 - `npm run test:electron`: 5 of 5. Probe: every finding above closed (see table).

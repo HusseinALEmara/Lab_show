@@ -3,6 +3,7 @@
   "productName": "Lab show",
   "version": "3.1.0",
   "description": "تطبيق سطح مكتب لمشاركة الشاشات والتحكم داخل شبكة المختبر المحلية",
+  "author": "Lab show",
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
@@ -41,7 +42,7 @@
     ],
     "win": {
       "icon": "installer/icon.ico",
-      "signAndEditExecutable": false,
+      "signAndEditExecutable": true,
       "target": [
         {
           "target": "nsis",
@@ -66,7 +67,8 @@
         "ar_SA"
       ],
       "multiLanguageInstaller": false,
-      "include": "installer/installer.nsh"
+      "include": "installer/installer.nsh",
+      "language": "1025"
     },
     "extraResources": [
       {
