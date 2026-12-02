@@ -16,6 +16,10 @@ const https = require('node:https');
 // The device stays the server of its own sessions; Cloudflare only carries the bytes.
 const QUICK_URL = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/;
 const REGISTERED = /Registered tunnel connection|Connection [0-9a-f-]+ registered/i;
+// Cloudflare refuses new quick tunnels for a while after many from one network
+// ("quick tunnel provisioning failed with status 429", seen on 2026-12-02 after a day of
+// tests). Retrying only extends the refusal, so it is reported at once and not retried.
+const RATE_LIMITED = /status 429|too many requests/i;
 
 // cloudflared prints a quick tunnel's address before its name exists in DNS; a resolver
 // asked too early remembers "no such name" for minutes. So the address is handed out
@@ -200,6 +204,11 @@ function createTunnel({
                 const text = chunk.toString();
                 if (named) {
                     if (REGISTERED.test(text)) finish(null, publicUrl.replace(/\/+$/, ''));
+                    return;
+                }
+                if (RATE_LIMITED.test(text)) {
+                    finish(Object.assign(new Error('the free tunnel service refused new tunnels from this network for now'),
+                        { code: 'tunnel-rate-limited' }));
                     return;
                 }
                 const match = QUICK_URL.exec(text);

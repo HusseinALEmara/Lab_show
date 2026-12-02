@@ -1,15 +1,15 @@
 // Downloads Cloudflare's cloudflared program for the release build and refuses it unless
 // its SHA-256 matches the value Cloudflare publishes in the release notes (and GitHub's
 // own digest for the file, when present).
-// Usage: node tools/build/fetch-cloudflared.js <asset-name> <output-path>
-//   e.g. node tools/build/fetch-cloudflared.js cloudflared-windows-amd64.exe installer/bundled/cloudflared.exe
+// Usage: node backend/tools/build/fetch-cloudflared.js <asset-name> <output-path>
+//   e.g. node backend/tools/build/fetch-cloudflared.js cloudflared-windows-amd64.exe frontend/installer/bundled/cloudflared.exe
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
 const [assetName, output] = process.argv.slice(2);
 if (!assetName || !output) {
-    console.error('usage: node tools/build/fetch-cloudflared.js <asset-name> <output-path>');
+    console.error('usage: node backend/tools/build/fetch-cloudflared.js <asset-name> <output-path>');
     process.exit(2);
 }
 

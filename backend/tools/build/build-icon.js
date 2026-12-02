@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const root = path.join(__dirname, '..', '..');
+const root = path.join(__dirname, '..', '..', '..');
 const logo = fs.readFileSync(path.join(root, 'frontend', 'assets', 'logo.png'));
 
 if (logo.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
@@ -31,7 +31,7 @@ entry.writeUInt16LE(32, 6); // bits per pixel
 entry.writeUInt32LE(logo.length, 8);
 entry.writeUInt32LE(header.length + entry.length, 12);
 
-const target = path.join(root, 'installer', 'icon.ico');
+const target = path.join(root, 'frontend', 'installer', 'icon.ico');
 fs.mkdirSync(path.dirname(target), { recursive: true });
 fs.writeFileSync(target, Buffer.concat([header, entry, logo]));
 console.log(`installer/icon.ico regenerated from frontend/assets/logo.png (${width}x${height})`);

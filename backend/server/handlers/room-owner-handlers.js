@@ -3,7 +3,7 @@
 // broadcast of a session), end it, remove a viewer, and send the picture and voices.
 const { on, fail, safeCallback, isMediaChunk } = require('../socket-helpers');
 const { OWNER_ID } = require('../../sessions/room-store');
-const { buildLink } = require('../../../shared/links');
+const { buildLink } = require('../../shared/links');
 const { generateSessionCode } = require('../../sessions/session-fields');
 const { linkEndpoint } = require('../../reach/public-reach');
 
@@ -28,7 +28,9 @@ function registerRoomOwnerHandlers(node, socket, { reach, relay, allowTraffic })
         node.endRoom('replaced');
         const code = reserved.code;
         const { endpoint, reachability, webUrl, direct, fingerprint } = await reach.reachFor(global ? 'global' : 'local');
-        if (global && !webUrl && !direct) return fail(callback, 'no-public-address');
+        if (global && !webUrl && !direct) {
+            return fail(callback, reachability === 'tunnel-rate-limited' ? 'tunnel-rate-limited' : 'no-public-address');
+        }
         const token = generateSessionCode(12);
         if (global && direct) node.roomRelay = await relay.openRelay();
         const link = buildLink({

@@ -565,19 +565,31 @@
         setTimeout(() => window.close(), 150);
     }
 
-    // The direct address first (fastest), then the owner's web address (its tunnel),
-    // which passes firewalls that only allow port 443.
-    async function connectFirst(urls) {
-        for (const url of urls) {
-            const candidate = io(url, { timeout: 6000, reconnection: false, forceNew: true });
-            const ok = await new Promise((resolve) => {
-                candidate.once('connect', () => resolve(true));
-                candidate.once('connect_error', () => resolve(false));
-            });
-            if (ok) return candidate;
-            candidate.close();
-        }
-        return null;
+    // The direct address and the owner's web address (its tunnel, which passes firewalls
+    // that only allow port 443) are tried at once; the first that answers is kept.
+    function connectFirst(urls, timeoutMs = 10000) {
+        if (urls.length === 0) return Promise.resolve(null);
+        return new Promise((resolve) => {
+            let done = false;
+            let failed = 0;
+            const candidates = urls.map((url) => io(url, { timeout: timeoutMs, reconnection: false, forceNew: true }));
+            const finish = (chosen) => {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                for (const other of candidates) if (other !== chosen) other.close();
+                resolve(chosen || null);
+            };
+            const timer = setTimeout(() => finish(null), timeoutMs);
+            for (const candidate of candidates) {
+                candidate.once('connect', () => (done ? candidate.close() : finish(candidate)));
+                candidate.once('connect_error', () => {
+                    candidate.close();
+                    failed += 1;
+                    if (failed === candidates.length) finish(null);
+                });
+            }
+        });
     }
 
     async function startViewer() {

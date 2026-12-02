@@ -106,7 +106,9 @@
                 // A global link with no public address is local only: never shown as global.
                 if (mode === 'global' && response.session && response.session.publicReach === false) {
                     if (state.socket && state.socket.connected) state.socket.emit('host:delete');
-                    return H.setStatus(el.meshCreateStatus, 'err.no-public-address', 'err');
+                    const reason = response.session.reachability === 'tunnel-rate-limited'
+                        ? 'err.tunnel-rate-limited' : 'err.no-public-address';
+                    return H.setStatus(el.meshCreateStatus, reason, 'err');
                 }
                 if (!response.session.globalUrl) return H.setStatus(el.meshCreateStatus, 'mesh.linkFailed', 'err');
                 showCreatedLink(response);

@@ -26,7 +26,7 @@ function cloudflaredPath() {
     const candidates = [
         process.env.LABSHOW_CLOUDFLARED,
         process.resourcesPath ? path.join(process.resourcesPath, exe) : null,
-        path.join(APP_ROOT, 'installer', 'bundled', exe)
+        path.join(APP_ROOT, 'frontend', 'installer', 'bundled', exe)
     ].filter(Boolean);
     return candidates.find((file) => { try { return fs.statSync(file).isFile(); } catch { return false; } }) || exe;
 }

@@ -79,26 +79,13 @@
         el.meshJoinBtn.disabled = true;
         H.setText(el.meshJoinBtn, 'mesh.joining');
         H.setStatus(el.meshJoinStatus, 'mesh.joining');
+        // All the link's addresses are tried at once. A refusal (wrong code, busy device) is
+        // already shown by joinSession; any other failure means no address answered.
         try {
-            let joined = false;
-            for (const url of H.Links.connectTargets(parsed)) {
-                try {
-                    await H.joinSession(url, parsed, code, name);
-                    joined = true;
-                    break;
-                } catch (error) {
-                    console.error('join url failed', url, error);
-                    // A clear refusal (wrong code, busy device) is final; only a dead address tries the next.
-                    if (error && error.refused) break;
-                }
-            }
-            if (!joined) {
-                resetJoinButton();
-                if (!el.meshJoinStatus.classList.contains('err')) H.setStatus(el.meshJoinStatus, 'mesh.joinFailed', 'err');
-            }
+            await H.joinSession(H.Links.connectTargets(parsed), parsed, code, name);
         } catch (error) {
             resetJoinButton();
-            H.setStatus(el.meshJoinStatus, 'mesh.joinFailed', 'err');
+            if (!el.meshJoinStatus.classList.contains('err')) H.setStatus(el.meshJoinStatus, 'mesh.joinFailed', 'err');
             console.error('join', error);
         }
     }

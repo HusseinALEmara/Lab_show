@@ -3,7 +3,7 @@
 // WebRTC signaling with the streaming window (never with another viewer).
 const { on, fail, safeCallback, isMediaChunk } = require('../socket-helpers');
 const { OWNER_ID } = require('../../sessions/room-store');
-const { PROTOCOL_VERSION, isCompatible } = require('../../../shared/protocol');
+const { PROTOCOL_VERSION, isCompatible } = require('../../shared/protocol');
 const { normalizeCode } = require('../../sessions/session-fields');
 const { secretsMatch } = require('../../common/net-utils');
 

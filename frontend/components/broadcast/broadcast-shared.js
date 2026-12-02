@@ -34,18 +34,34 @@
         });
     }
 
-    // The link's addresses in order (direct first, then the tunnel); the first that answers wins.
-    async function connectFirst(urls) {
-        for (const url of urls) {
-            const candidate = io(url, { timeout: 6000, reconnection: false, forceNew: true });
-            const ok = await new Promise((resolve) => {
-                candidate.once('connect', () => resolve(true));
-                candidate.once('connect_error', () => resolve(false));
-            });
-            if (ok) return candidate;
-            candidate.close();
-        }
-        return null;
+    // The link's addresses (direct, tunnel, institution domain) are all tried at once and the
+    // first that answers wins; the others are closed. Trying them one after another made a
+    // global join wait for a silent direct address to time out before the tunnel was tried.
+    // Resolves with the connected socket, or null when none answers within timeoutMs.
+    function connectFirst(urls, timeoutMs = 10000) {
+        const list = Array.from(new Set(urls || []));
+        if (list.length === 0) return Promise.resolve(null);
+        return new Promise((resolve) => {
+            let done = false;
+            let failed = 0;
+            const candidates = list.map((url) => io(url, { timeout: timeoutMs, reconnection: false, forceNew: true }));
+            const finish = (socket) => {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                for (const other of candidates) if (other !== socket) other.close();
+                resolve(socket || null);
+            };
+            const timer = setTimeout(() => finish(null), timeoutMs);
+            for (const candidate of candidates) {
+                candidate.once('connect', () => (done ? candidate.close() : finish(candidate)));
+                candidate.once('connect_error', () => {
+                    candidate.close();
+                    failed += 1;
+                    if (failed === candidates.length) finish(null);
+                });
+            }
+        });
     }
 
     // Calls a page's handler by name when the page gave one.

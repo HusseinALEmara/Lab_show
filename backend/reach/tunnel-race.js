@@ -48,6 +48,11 @@ function createTunnelRace(options, { raceAfterMs = 20000, create = createTunnel 
                     lastError = error;
                     if (settled) return;
                     if (mine !== generation) return finish(error);
+                    // A refusal from Cloudflare applies to every new tunnel: none is raced.
+                    if (error && error.code === 'tunnel-rate-limited') {
+                        stopAll();
+                        return finish(error);
+                    }
                     if (!raced) return race();
                     if (pending === 0) finish(lastError);
                 });

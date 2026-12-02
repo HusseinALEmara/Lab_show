@@ -51,12 +51,14 @@ function createPublicReach(node) {
             if (!tunnelDone) progress('tunnel');
         });
         progress('tunnel');
+        let webFailure = '';
         const web = (async () => {
             if (typeof resolveWebUrl !== 'function') return '';
             node.webUrlOpened = true;
             try {
                 return (await resolveWebUrl(node.listeningPort)) || '';
             } catch (error) {
+                webFailure = (error && error.code) || '';
                 return '';
             }
         })().finally(() => {
@@ -73,7 +75,8 @@ function createPublicReach(node) {
             fingerprint: directOk ? node.tlsFingerprint : '',
             webUrl,
             direct: directOk,
-            reachability: directOk ? 'internet' : webUrl ? 'tunnel' : (upnp.reason || 'upnp-unavailable')
+            reachability: directOk ? 'internet' : webUrl ? 'tunnel'
+                : webFailure === 'tunnel-rate-limited' ? 'tunnel-rate-limited' : (upnp.reason || 'upnp-unavailable')
         };
     }
 

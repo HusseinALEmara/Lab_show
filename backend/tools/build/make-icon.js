@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(__dirname, '..', '..', '..');
 const SIZE = 256;
 const pixels = Buffer.alloc(SIZE * SIZE * 4);
 
@@ -144,10 +144,10 @@ function toIco(png) {
 }
 
 const png = toPng();
-for (const file of ['frontend/assets/app-icon.png', 'frontend/assets/logo.png', 'installer/icon.png']) {
+for (const file of ['frontend/assets/app-icon.png', 'frontend/assets/logo.png', 'frontend/installer/icon.png']) {
     const target = path.join(ROOT, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, png);
 }
-fs.writeFileSync(path.join(ROOT, 'installer', 'icon.ico'), toIco(png));
+fs.writeFileSync(path.join(ROOT, 'frontend', 'installer', 'icon.ico'), toIco(png));
 console.log('Generated frontend/assets/app-icon.png, frontend/assets/logo.png, installer/icon.png and installer/icon.ico');

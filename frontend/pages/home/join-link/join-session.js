@@ -7,26 +7,11 @@
     const H = window.LabShowHome;
     const { el, state } = H;
 
-    function connect(url) {
-        return new Promise((resolve) => {
-            if (state.socket) { try { state.socket.disconnect(); } catch { /* closed */ } }
-            const socket = io(url, { timeout: 8000, reconnection: false, forceNew: true });
-            state.socket = socket;
-            let settled = false;
-            const finish = (ok) => {
-                if (settled) return;
-                settled = true;
-                clearTimeout(timer);
-                if (!ok) {
-                    try { socket.disconnect(); } catch { /* closed */ }
-                    if (state.socket === socket) state.socket = null;
-                }
-                resolve(ok);
-            };
-            const timer = setTimeout(() => finish(false), 8000);
-            socket.once('connect', () => finish(true));
-            socket.once('connect_error', () => finish(false));
-        });
+    // Connects to whichever of the link's addresses answers first (all are tried at once).
+    async function connect(urls) {
+        if (state.socket) { try { state.socket.disconnect(); } catch { /* closed */ } }
+        state.socket = await window.LabShowBroadcastShared.connectFirst(urls);
+        return Boolean(state.socket);
     }
 
     function signIn(parsed, code, name) {
@@ -52,8 +37,9 @@
         });
     }
 
-    H.joinSession = async (url, parsed, code, name) => {
-        if (!(await connect(url)) || !state.socket) throw new Error('connect failed');
+    // urls: every address of the link; the first that answers is used.
+    H.joinSession = async (urls, parsed, code, name) => {
+        if (!(await connect(urls)) || !state.socket) throw new Error('connect failed');
         state.sessionCode = code;
         state.networkMode = parsed.mode;
         const response = await signIn(parsed, code, name);

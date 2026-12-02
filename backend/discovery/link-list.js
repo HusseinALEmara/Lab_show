@@ -5,7 +5,7 @@
 const dgram = require('node:dgram');
 const os = require('node:os');
 const { UDP_DISCOVERY_PORT } = require('./lan-probe');
-const { parseLink } = require('../../shared/links');
+const { parseLink } = require('../shared/links');
 
 const LIST_QUESTION = 'LAB_SHOW_LIST';
 const LIST_ANSWER = 'LAB_SHOW_LINKS:';

@@ -1,46 +1,50 @@
-/.container/
+# What GitHub receives: the app itself (frontend/, backend/), package.json and its lock,
+# README.md, the settings template .env, and the release workflow that builds the
+# installer. Everything else stays on the developer's computer (founder's order, 2026-12-02).
+
+# Installed packages and build output
 /node_modules/
 /dist/
+/.container/
 /certs/
 
-# Runtime files and logs
-/run.bat
-*.log
-npm-debug.log*
-
-# Local environment and configuration
-.env
+# Settings: only the empty template at the root is published; real copies never are.
 .env.*
-!.env.example
 *.local
 .local.env
 local-settings.json
 config.local.*
+!/.env
 
-# Editor and local environment settings
+# Tests, notes and design records, kept locally (every Markdown file but README.md)
+/backend/tests/
+/backend/docs/
+*.md
+!/README.md
+
+# Developer helpers (the syntax check stays: GitHub runs it before every build)
+/backend/tools/dev/*
+!/backend/tools/dev/check-syntax.js
+
+# Claude, editor and system files
+/.claude/
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 
-# Kept on the developer's computer, never published to GitHub (founder's order, 2026-12-02):
-# notes, change records and design drafts (every Markdown file but README.md), and the
-# personal setup helpers. The tests stay published: GitHub runs them before every build.
-/PLAN.md
-*.md
-!/README.md
-/docs/
-/tools/dev/setup/
-/tools/dev/run-on-one-core.sh
+# The tunnel program is downloaded at build time, never stored in the repository
+/frontend/installer/bundled/cloudflared*
 
-# Obsolete/local files
+# Runtime files, logs and temporary output
+/run.bat
 /lab_show.txt
-
-# Temporary and test output
+/PLAN.md
+*.log
+npm-debug.log*
 .cache/
 coverage/
 *.tmp
 *.temp
 *.pid
 *.seed
-/installer/bundled/cloudflared*

@@ -3,8 +3,8 @@
 // who share their screens (select, pause, stop, send keys).
 const { on, fail, safeCallback } = require('../socket-helpers');
 const { MESSAGES } = require('../errors');
-const { PROTOCOL_VERSION } = require('../../../shared/protocol');
-const { buildLink } = require('../../../shared/links');
+const { PROTOCOL_VERSION } = require('../../shared/protocol');
+const { buildLink } = require('../../shared/links');
 const { generateSessionCode } = require('../../sessions/session-fields');
 const { USERNAME_PATTERN } = require('../../relay/global-relay');
 const { isAllowedControlKey } = require('../../security/keyboard-controls');

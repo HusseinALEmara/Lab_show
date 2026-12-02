@@ -333,6 +333,7 @@
         'err.too-many-attempts': 'Too many wrong attempts; wait a few minutes and try again.',
         'err.no-session': 'There is no active single-broadcast session; create the link first.',
         'err.no-public-address': 'Could not create a global link. Check the internet connection and try again.',
+        'err.tunnel-rate-limited': 'Cloudflare's free tunnel service is refusing new links from this network for now (too many recently). Try again in a few minutes, or set your institution's domain in .env.',
         'err.create-cancelled': 'Link creation was stopped.',
         'err.not-in-session': 'You are not in this session.',
         'err.relay-attach-failed': 'Could not connect the relay device to the source device.',

@@ -5,8 +5,8 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ROOT = path.join(__dirname, '..', '..');
-const FOLDERS = ['desktop', 'frontend', 'backend', 'shared', 'tools'];
+const ROOT = path.join(__dirname, '..', '..', '..');
+const FOLDERS = ['frontend', 'backend'];
 
 function collect(dir, out) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

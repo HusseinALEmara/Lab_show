@@ -1,166 +1,142 @@
 # Lab show
 
-تطبيق سطح مكتب لمشاركة الشاشات والتحكم داخل الشبكة المحلية أو عبر الإنترنت.
-كل جهاز هو خادم بثوثه بنفسه: لا خادم مركزي للبث. الواجهة بالعربية والإنجليزية، بمظهر نهاري
-أو ليلي.
+Lab show is a Windows desktop app for sharing screens in classrooms, labs and meetings.
+A teacher can show their screen to the whole class, or collect the screens of several
+students on one device, on the same local network or across the internet. There is no
+central server and no account: **every device that shares its screen serves its own
+broadcast**, and every connection that leaves the local network is encrypted.
 
-## الميزات الرئيسية
+The interface is in Arabic and English, with a light and a dark appearance.
 
-### 1. إنشاء رابط بث حقيقي (الصفحة الأولى)
-- المضيف يختار شكل البث قبل نوع الشبكة، ثم يضبط كلمة سر ومدة الصلاحية وعدد المشاهدين ونوع الشبكة (محلي/عالمي).
-- **كلمة السر لا تُوضع في الرابط أبداً**: تبقى على جهاز المبثّ، ويدخلها من يريد الانضمام يدوياً فيتحقق الجهاز منها.
-- الرابط يُرسل وحده إلى من سيشارك شاشته، ويبدأ البث مباشرة عند إنشاء الرابط أو الانضمام إليه بلا زر بدء منفصل.
-- **زر إلغاء الرابط**: يمكن إلغاء الرابط بعد إنشائه في أي وقت.
-- **نافذة البث الحالي**: تُفتح تلقائياً وتعرض الصورة الحالية وأسماء المنضمين، ويمكن فتحها لاحقاً من الزر تحت «إنشاء رابط بث».
-- البث يمكن أن يكون واحداً مقابل واحد (1:1) أو واحداً مقابل عدة مشاهدين (بلا حد في الوضع العمومي).
-- **عرض البث الحي**: عند الانضمام عبر رابط، يمكن عرض الفيديو المباشر داخل صفحة الانضمام نفسها.
-- زر "عودة" في كل خيار للعودة إلى صفحة البداية.
-- **ملف `screen-adapter.js`**: يتحقق تلقائياً من أبعاد الشاشة ويقوم بتكييف أحجام الأزرار والنصوص والصفحات بشكل احترافي.
+**Download:** [Lab-show-Setup.exe](https://github.com/HusseinALEmara/Lab_show/releases/latest/download/Lab-show-Setup.exe).
+Open the file and the installation screen appears at once. Installing over an older version
+closes and replaces it.
 
-### 2. انضمام عبر الرابط (الصفحة الأولى)
-- المبث أو المشاهد يضع الرابط وكلمة السر في صفحة الانضمام.
-- بعد الانضمام، يمكن الضغط على **"عرض البث الحي"** لعرض الفيديو المباشر داخل صفحة الانضمام نفسها (لا صفحة منفصلة).
-- بعد الانضمام، يمكن العودة إلى صفحة البداية عبر "إلغاز الرابط".
+## How it is used
 
-### 3. بث الشاشة (الصفحة الثانية)
-- مشاركة الشاشة تبدأ تلقائياً بعد التأكد من الرابط وكلمة السر؛ لا يوجد زر منفصل لبدء البث.
-- يمكن إيقاف البث نهائياً من زر الإيقاف، كما يتوقف عند إيقاف مشاركة الشاشة من النظام.
-- يُعرض عدد المشاهدين المتصلين مباشرة.
-- المضيف صاحب الرابط يضغط «استقبال بثوث» أسفل الرابط بعد إنشائه؛ وتظهر شاشة المشارك تلقائياً في صفحة البث حين يبدأ إرسالها (بعد تأكيد مشاركة الشاشة من النظام).
+1. **Create a link.** The host chooses a layout:
+   - **One broadcast for everyone:** the host's screen goes to every participant, for
+     example a teacher presenting to a class.
+   - **Many broadcasts to me:** participants send their screens to the host, who sees them
+     all on one page, for example a teacher following students' work in a lab.
 
-### 4. مشاهدة البث (الصفحة الثانية)
-- المشاهد يرى الفيديو المباشر للبث.
-- أزرار: إيقاف مؤقت، تكبير الشاشة كاملة، مفاتيح التحكم حين يسمح المبث بذلك.
-- خيار "المساعدة في إعادة الإرسال" حيث يمكن للمشاهد أن يعمل كجهاز إرسال فرعي (relay) لتقليل الحمل عن المضيف.
+   The host then chooses the network (local or global), how long the link stays valid, the
+   maximum number of viewers, and a **code**: 12 letters or digits, or 6 digits.
+2. **Share the link and say the code.** The link never contains the code. The host sends the
+   link in writing and tells the code by voice or in a separate message, and each
+   participant types it.
+3. **Join.** Participants paste the link, type the code and their name, and choose Join. On
+   a local network the join page also lists the links made nearby, each with a copy button,
+   so nobody has to type a long address.
+4. **Broadcast.** Sharing starts as soon as the link is created or joined: there is no extra
+   start button and no system pop-up. A red "your screen is being broadcast" bar stays on
+   top of the screen with a stop button, so it is always clear when a screen is shared.
 
-### 5. حد المشاهدين
-- الحد الأقصى للمشاهدين المباشرين لكل رابط هو 20؛ يُرفض من يتجاوزها برسالة واضحة.
-- إعادة الإرسال عبر أجهزة وسيطة (mesh relay) غير مفعّلة حالياً في الواجهة؛ لا تُعرض أزرارها لأن التفاوض بين الأجهزة غير مكتمل.
+## Features
 
-### 6. تثبيت نسخة محلية على الجهاز
-- التطبيق مثبت بشكل دائم على جهازك عند انتهاء جلساتك العالمية.
-- يمكن تشغيل النسخة المحلية دون توقف ويندوز من أدوات بناء النظام.
-- النسخة المحلية لا تحتاج للإنترنت للعمل الأساسي (البث المحلي والاستقبال).
+- **Local and global links.** A local link works inside one network with no internet. A
+  global link reaches any network in the world.
+- **Each sender is its own server.** In "many broadcasts to me", each participant's screen
+  goes from their device to the host. The link creator's server only learns where each
+  broadcast is.
+- **Live viewing.** Viewers watch inside the app, with pause and full screen. Voice from
+  each participant's microphone can be switched on during the session.
+- **Adaptive quality.** The picture uses a direct WebRTC connection when the network allows
+  it, and switches to WebSocket when it does not. Quality adjusts to the bandwidth.
+- **Viewer limit.** The host either types a number or lets the device decide: new people are
+  refused while the device's processor stays above its limit (85% by default) or less than
+  400 MB of memory is left.
+- **Key control (local only).** A presenter can allow viewers to press a small set of keys on
+  their device, such as the arrow keys for slides, and can withdraw it at any time.
+- **Quiet broadcasting.** Windows notifications can be hidden while the screen is shared, and
+  they are restored afterwards, even after a crash.
+- **Cancel at any time.** Cancelling a link disconnects everyone who has it.
 
-### 7. البث العالمي (من أي مكان إلى أي مكان)
-- للبث من العراق إلى أمريكا أو أي دولتين مختلفتين:
-  - **UPnP**: يفتح منفذاً في الراوتر تلقائياً (إذا كان مدعوماً).
-  - **Cloudflare Tunnel**: نفق آمن مجاني عبر المنفذ 443، يعمل من أي شبكة حتى داخل المؤسسات.
-  - **TURN server**: مُرحِّل وسائط كبديل عندما لا يمكن الاتصال المباشر.
-  - **WebSocket fallback**: نقل الوسائط عبر WebSocket عندما يفشل WebRTC تماماً.
-- كل جهاز يبث هو مسؤول عن بثه الخاص (هو السيرفر الخاص ببثه).
-- لا يُعرض رابط محلي على أنه رابط عالمي: إذا تعذّر الحصول على عنوان عام، يظهر تنبيه واضح ولا يُنشأ رابط عالمي. يُفحص DNS الجهاز أولاً، ثم Cloudflare كبديل، مع إعادة محاولة النفق مرة واحدة.
+## How a global link works
 
-## تحميل أحدث نسخة
-**رابط مباشر دائم لأحدث نسخة:** [Lab-show-Setup.exe](https://github.com/HusseinALEmara/Lab_show/releases/latest/download/Lab-show-Setup.exe)
+Without any setup, a global link is made in this order, always encrypted:
 
-ملف واحد: افتحه فتظهر شاشة التثبيت فوراً (مكان التثبيت، تثبيت، ثم تشغيل التطبيق)، دون البحث عن
-شيء داخل أي مجلد. التثبيت فوق نسخة سابقة يغلقها ويستبدلها تلقائياً. ملفات `tools/dev/setup`
-للمطوّرين فقط، وليست مثبّتاً.
+1. **Direct, with no provider.** The router opens a port (UPnP) to the device's own TLS
+   port. The link carries the fingerprint of the device's certificate, and the joining app
+   accepts that certificate only. This needs UPnP to be switched on in the router.
+2. **Cloudflare quick tunnel.** A free HTTPS address on port 443 (`*.trycloudflare.com`),
+   with no account. It works behind most firewalls and shared provider addresses (CGNAT).
 
-## العزل: كل شيء داخل مجلد التطبيق
-- التطبيق يحمل معه كل ما يحتاجه (محرّك التشغيل، المكتبات، `cloudflared`) داخل مجلد تثبيته،
-  ولا يثبّت شيئاً على النظام (لا Node ولا خدمات ولا برامج مشتركة).
-- كل ما يكتبه يبقى في المجلد `data` داخل مجلد التثبيت: الإعدادات، `.env`، ذاكرة المتصفح،
-  السجلات، الملفات المؤقتة، ومجلد عمل النفق.
-- الواجهة الخلفية (الخادم، المُرحِّل، UPnP، النفق، الاكتشاف المحلي) تعمل في عملية معزولة
-  مستقلة عن النوافذ، تتصل بها برسائل فقط، وتُعاد تلقائياً إن توقفت.
-- التحديث يحفظ المجلد `data`، وإزالة التثبيت تحذف المجلد كله فلا يبقى شيء.
+An institution can use its own domain instead (see the settings below). Nothing public stays
+open after the last global broadcast ends: the router port is closed and the tunnel stops.
+A plain-HTTP address is never placed in a global link.
 
-## التشغيل والتطوير
+## Security
 
-```bash
-npm start       # تشغيل التطبيق
-npm run preview # معاينة الواجهة في المتصفح على http://127.0.0.1:4173/preview
-npm test        # اختبارات الوحدة والتكامل
-npm run check   # فحص صياغة كل ملفات JavaScript
-npm run build   # إنشاء مثبّت Windows في dist/
+- The code is the only key to a broadcast. It is never in the link, and it is checked by the
+  broadcasting device. Repeated wrong codes lock that address out for a while.
+- Each link also carries a random token, so a guessed code alone is not enough to join.
+- Connections are limited per address and in total. Messages from anyone who has not joined
+  are size-limited, and unjoined connections are closed after 20 seconds.
+- The app runs on Electron with sandboxed pages, context isolation and locked Electron fuses.
+  The server runs in its own isolated process.
+- Screen capture needs a click inside the app; no page can start a capture by itself.
+
+## Settings (optional)
+
+The app works without any settings. An institution can copy the `.env` file from this
+repository next to the installed `Lab show.exe` and fill in only what it uses:
+
+- a fixed public address on its own domain (a Cloudflare named tunnel);
+- its own TURN relay and STUN servers;
+- a fixed port, the processor load limit, or switching the free tunnel off.
+
+Each line of `.env` has a short comment explaining it.
+
+## Limitations
+
+- **Windows only.** The installer and key control are for Windows.
+- **Unsigned installer.** Windows SmartScreen may warn on first run until the app is signed
+  with a code-signing certificate.
+- **Global link time.** A direct link is ready in seconds when the router supports UPnP. A
+  free quick tunnel can take from about ten seconds to over a minute, depending on how fast
+  its new address appears in DNS.
+- **The free tunnel is a third-party service.** It needs no account but comes with no
+  guarantee. Institutions that need reliability should use their own domain.
+- **Capacity depends on the broadcasting device.** Each sender serves its own viewers, so a
+  busy or weak device carries fewer viewers.
+
+## Built with
+
+Electron, Node.js, Express, Socket.IO, WebRTC, a built-in TURN relay, UPnP (IGD over SSDP),
+self-signed TLS with certificate pinning, Cloudflare `cloudflared`, and electron-builder (NSIS).
+
+## Project layout
+
+```
+frontend/   everything the person sees
+  desktop/    the desktop app: windows, tray, the bridge to the pages, settings
+  pages/      the screens: home, live broadcasts, the broadcast bar, the floating window
+  components/ shared parts of the screens: broadcasting, watching, settings
+  language/   Arabic and English texts
+  media/      picture quality and the WebSocket picture path
+  styles/     appearance
+  installer/  the Windows installer's icon and script
+backend/    the device's own server, in its own process
+  server/     the session server and its message handlers
+  sessions/   links, members and broadcasts in memory
+  reach/      reaching the device: router port, tunnel, public address
+  relay/      the TURN relay
+  discovery/  finding links and devices on the local network
+  security/   limits, locks and allowed keys
+  shared/     the link format and protocol, used by both sides
+  tools/      building the installer
 ```
 
-## هيكل الملفات (منظم للمراجعة)
+Every file starts with a short comment that says what it does.
+
+## Building from source
+
+Requires Node.js 22 on Windows.
 
 ```
-main.js                 عملية Electron الرئيسية: النوافذ، شريط النظام، IPC
-preload.js              جسر آمن بين الواجهة والعملية الرئيسية
-src/
-  network/              كل ما يتعلق بالشبكة والاتصال
-    server.js           خادم الجهاز: Socket.IO + UDP + جلسات الاستقبال والبث
-    session-store.js    منطق جلسة الاستقبال (بلا شبكة) مع دعم كلمة سر و mesh
-    room-store.js       منطق البث العمومي: الحاضرون والتعليقات والمايكروفونات
-    links.js            بناء روابط الجلسات وقراءتها (مشترك بين الخادم والواجهة)
-    upnp.js             فتح المنافذ في الراوتر (UPnP IGD)
-    turn-server.js      مُرحِّل TURN للجهاز نفسه (لا يرحّل إلا إليه)
-    tunnel.js           النفق الآمن (Cloudflare quick tunnel / named tunnel)
-    backend.js          عملية الخلفية المعزولة (utilityProcess)
-    discovery.js        الاكتشاف المحلي عبر UDP
-    global-relay.js     خادم مطابقة خفيف عالمي (اختياري)
-  config/               الإعدادات والثوابت
-    protocol.js         إصدار البروتوكول والتحقق من التوافق
-    session-fields.js   تنقية الرموز والعناوين والمدد
-    app-storage.js      مكان تخزين ملفات التطبيق (مجلد data معزول)
-    app-lifecycle.js    قواعد الإغلاق والتحديث
-  security/             безопасность والتحكم
-    keyboard-controls.js مفاتيح التحكم المسموح بها (12 مفتاح، معدل 12 ضغطة/ثانية)
-    notifications.js    إخفاء إشعارات ويندوز أثناء البث (بموافقة المستخدم)
-  media/                وسائط البث والفيديو
-    adaptive-quality.js تعديل جودة البث تلقائياً حسب سرعة الاتصال
-    ws-media.js         نقل الصورة والصوت عبر WebSocket عند فشل WebRTC
-  ui/                   واجهة المستخدم
-    app.js              منطق الواجهة: إنشاء رابط، انضمام، بث، مشاهدة، mesh
-    i18n.js             التعريب: العربية والإنجليزية (نصوص واجهة كاملة)
-    settings.js         زر الإعدادات: اللغة، المظهر، حجب الإشعارات
-renderer/
-  index.html            الصفحة الرئيسية: إنشاء رابط / انضمام / بث / مشاهدة
-  room.html             نافذة البث العمومي (تُفتح تلقائياً مع الرابط أو من رابط غرفة)
-  styles.css            الأنماط: أسود، زيتوني، سماكي غامق، متجاوب
-  logo.png              شعار التطبيق
-tests/                  الاختبارات (110 اختباراً، 109 ناجح، 1 متجاوز؛ بلا فشل)
+npm install
+npm start          # run the app
+npm run check      # parse-check every file
+npm run build      # build dist/Lab-show-Setup.exe
 ```
-
-## الأمان
-- كلمة سر لكل جلسة بث تُتحقَّق عند الانضمام (ومقارنتها زمنية ثابتة).
-- CORS مقيد (ليس مفتوحاً على جميع المصادر في الإنتاج).
-- التحكم بلوحة المفاتيح متاح داخل الشبكة المحلية فقط، وممنوع في الوضع العالمي.
-- مقارنة زمنية ثابتة للأسرار لمقاومة هجمات التوقيت.
-- كل جهاز يبث هو مسؤول عن بثه الخاص؛ لا بث مركزي.
-
-## متطلبات النظام
-- Windows 10/11 (64-bit)
-- للبث العالمي: اتصال إنترنت يسمح بالمنفذ 443 (لـ Cloudflare Tunnel)
-- للبث المحلي: شبكة محلية (Wi-Fi أو Ethernet)
-
-## الأمان وحماية الرابط
-
-### طبقات الحماية عند الاتصال العالمي
-
-| الطبقة | الوصف | الفائدة |
-|--------|-------|---------|
-| **كلمة سر البث** | 4-32 حرفاً يضبطه المضيف ويجب للمستقبل إدخاله يدوياً؛ لا تُوضع في الرابط | حماية أساسية من الوصول غير المصرح |
-| **رمز إضافي (token)** | 12 حرفاً عشوائي، يُنشأ تلقائياً للجلسات العالمية | يمنح قوى أعلى للمتصل |
-| **hostSecret** | سر جلسة عشوائي حتى 64 حرفاً، يتبادل عبر loopback + IP المحلي | يمنح كامل التحكم للتطبيق الحاضر فقط |
-| **WebRTC encryption** | الوسائط تنتقل مشفران تلقائياً (DTLS-SRTP) | تشفير وقائي للبيانات |
-| **Cloudflare Tunnel** | الاتصال الخارجي يمر عبر Cloudflare على المنفذ 443 | لا يمر البث بـ IP العام للجهاز |
-| **Rate limiting** | 30 محاولة في الدقيقة عبر `relay:find` و `relay:register` | يحمي من تعداد الروابط المفتوحة |
-| **TURN server** | مُرحِّل بين الجهاز ونفسه فقط | لا يمكن للمتصل الخارجي الاستفادة منه |
-
-### الاعتبارات الأمنية
-
-1. **كلمة السر قوية** (4-32 حرف) - احتفظ بها على جهازك وأخبر بها من تريد الانضمام بشكل منفصل؛ لا تضعها في الرابط
-2. **عدم إجراء إعادة بث** - الرابط فريد ولا يتكرر
-3. **مدة الجلسة** - تزيل الرابط تلقائياً بعد انتهاء المدة (20 دقيقة إلى 8 ساعات)
-4. **استخدام localhost** - يمكن تعطيل النفق إذا كانت الشبكة محلية فقط
-
-### سؤال مستخدم شائع: "هل أرى هذا الرابط مفتوحاً على الإنترنت؟"
-
-نعم - الرابط حقيقي ويُعرض علناً. ما يحميه:
-- كلمة السر (4 إلى 32 حرفاً) التي لا تظهر في الرابط، بل يدخلها المنضم يدوياً ويتم التحقق منها على جهاز البثّ
-- رمز إضافي (12 حرفاً عشوائي)
-- التشفير بداخل التطبيق
-
-لذلك أرسل الرابط وحده، وأوصل كلمة السر لمن تثق به بطريقة منفصلة.
-
-## ملاحظات التثبيت
-- المثبّت غير موقع رقمياً حالياً؛ قد يظهر تحذير SmartScreen من ويندوز. انقر "مزيد من المعلومات" ثم "تشغيل على أي حال".
-- التطبيق يعمل بكفاءة على ويندوز 10/11 (64-bit) مع تكيف الواجهة مع الشاشة العاملة.
-- `cloudflared.exe` مضمن مع التطبيق لإحداث النفق الآمن.
-- لا يثبّت التطبيق أي خدمات أو برامج مشتركة على النظام.

@@ -103,6 +103,12 @@ async function start(config) {
                 return await ensureTunnel(localPort);
             } catch (error) {
                 log(`tunnel attempt 1: ${error.message}`);
+                // Cloudflare refuses new tunnels from this network for now: a retry would
+                // only extend the refusal. The reason is shown to the person instead.
+                if (error.code === 'tunnel-rate-limited') {
+                    stopTunnel();
+                    throw error;
+                }
                 try {
                     return await retryTunnel(localPort);
                 } catch (second) {

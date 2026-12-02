@@ -4,8 +4,8 @@
 // The member's screen never passes through this device: the member serves it from its
 // own device, and only this session's owner is told where (see handleFeed below).
 const { on, fail, safeCallback } = require('../socket-helpers');
-const { isCompatible, isSessionCompatible } = require('../../../shared/protocol');
-const { parseLink, connectTargets, CODE_PATTERN } = require('../../../shared/links');
+const { isCompatible, isSessionCompatible } = require('../../shared/protocol');
+const { parseLink, connectTargets, CODE_PATTERN } = require('../../shared/links');
 const { normalizeCode } = require('../../sessions/session-fields');
 const {
     secretsMatch, isOnLocalSubnet, isLoopbackAddress, stripIpv6Prefix, getLocalIPs

@@ -7,10 +7,10 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { app } = require('electron');
 const { chooseDataRoot, dataPaths, migrateFrom } = require('./app-storage');
-const { parseEnv } = require('../../backend/reach/tunnel');
+const { parseEnv } = require('../../../backend/reach/tunnel');
 
 // The application folder: desktop/, frontend/, backend/ and shared/ sit side by side.
-const APP_ROOT = path.join(__dirname, '..', '..');
+const APP_ROOT = path.join(__dirname, '..', '..', '..');
 
 // Asking Electron for its default userData folder creates it, so its path is built by hand
 // (the folder older versions used, read once to carry settings over).
@@ -33,7 +33,7 @@ process.env.TEMP = process.env.TMP = process.env.TMPDIR = app.getPath('temp');
 // Optional institution settings (.env): a fixed public domain through a Cloudflare named
 // tunnel, its own TURN and STUN servers, a fixed local port, the load limit. Looked for next
 // to the installed program, then in the app's data folder, then the source folder. Values
-// already in the environment win. See .env.example.
+// already in the environment win. See the .env file at the root of the project.
 (function loadEnvFile() {
     const candidates = [
         path.join(path.dirname(process.execPath), '.env'),
