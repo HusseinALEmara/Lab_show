@@ -1,0 +1,191 @@
+// What this computer's own main window may do on its server: sign in with the secret,
+// make a link (its code, reach and limits), stop or delete it, and manage the members
+// who share their screens (select, pause, stop, send keys).
+const { on, fail, safeCallback } = require('../../messages/socket-helpers');
+const { MESSAGES } = require('../../messages/errors');
+const { PROTOCOL_VERSION } = require('../../../shared/protocol');
+const { buildLink } = require('../../../shared/links');
+const { generateSessionCode } = require('../../../sessions/links/session-fields');
+const { USERNAME_PATTERN } = require('../../../relay/match-making/global-relay');
+const { isAllowedControlKey } = require('../../../security/key-control/keyboard-controls');
+const { linkEndpoint } = require('../../../reach/public-reach');
+
+function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio }) {
+    const { store, rooms } = node;
+
+    on(socket, 'host:register', (payload, callback) => {
+        if (typeof payload === 'function') {
+            callback = payload;
+            payload = {};
+        }
+        if (!node.isTrustedLocal(socket, payload && payload.secret)) return fail(callback, 'host-only');
+        node.hostSocketId = socket.id;
+        node.emitState();
+        // A window that signs in again (reload) learns again where every shared screen is served.
+        for (const feed of store.feeds()) socket.emit('session:feed', feed);
+        safeCallback(callback, { ok: true });
+    });
+
+    on(socket, 'host:create', async (payload, callback) => {
+        if (!node.isHost(socket)) return fail(callback, 'host-only');
+        const {
+            code: requestedCode, title, durationMinutes, networkMode, username, maxViewers,
+            broadcastMode, publicMaxViewers, protocolVersion, createId
+        } = payload || {};
+        const global = networkMode === 'global';
+        const single = broadcastMode === 'single';
+        const name = String(username || '').trim();
+        if (global && name && !USERNAME_PATTERN.test(name)) return fail(callback, 'bad-name');
+
+        // A new request supersedes any earlier one that is still waiting. Its callback is
+        // kept so the stop button can answer at once and no half-made session survives.
+        node.cancelActiveCreate();
+        const active = { id: String(createId || ''), socketId: socket.id, cancelled: false, callback };
+        node.activeCreate = active;
+        const cancelled = () => active.cancelled || node.activeCreate !== active;
+        const respond = (result) => {
+            if (node.activeCreate === active) node.activeCreate = null;
+            safeCallback(callback, result);
+        };
+        const failCreate = (error) => respond({ ok: false, error, message: MESSAGES[error] || error });
+        const progress = (stage) => {
+            if (!cancelled() && socket.connected) socket.emit('host:create-progress', { stage, createId: active.id });
+        };
+
+        try {
+            progress('code');
+            const reserved = await node.reserveChosenCode(requestedCode);
+            if (cancelled()) return;
+            if (!reserved.ok) return failCreate(reserved.error);
+            const code = reserved.code;
+            if (store.session) node.endSession('replaced', 'تم استبدال الرمز برمز جديد.');
+            if (!global) progress('address');
+            const { endpoint, reachability, webUrl, direct, fingerprint } = await reach.reachFor(global ? 'global' : 'local', progress);
+            if (cancelled()) return;
+
+            // Every link carries its own token. It names the broadcast; the code is typed
+            // by the joiner and never travels in the link.
+            const relayToken = generateSessionCode(12);
+            // Only a single broadcast streams from this device to many viewers, so only it
+            // needs this device's relay. Members who share their screens serve them themselves.
+            let publicRelay = null;
+            if (global && direct && single) {
+                publicRelay = await relay.openRelay();
+                if (cancelled()) {
+                    relay.closeRelay(publicRelay);
+                    return;
+                }
+            }
+            const globalUrl = buildLink({
+                kind: single ? 'room' : 'send', mode: global ? 'global' : 'local',
+                endpoint: linkEndpoint(endpoint, fingerprint, global), token: relayToken,
+                username: name, webUrl, fingerprint
+            });
+
+            const session = store.create({
+                code, title, durationMinutes, networkMode,
+                username: global ? name : '', relayToken, globalUrl, reachability,
+                publicReach: Boolean(webUrl || direct),
+                protocolVersion: protocolVersion || PROTOCOL_VERSION,
+                maxViewers: Number(maxViewers) === 0 ? 0 : (maxViewers || 20),
+                broadcastMode: single ? 'single' : 'many',
+                publicMaxViewers: single ? (publicMaxViewers === 0 ? 0 : (Number(publicMaxViewers) || 20)) : 20
+            });
+            if (cancelled()) {
+                relay.closeRelay(publicRelay);
+                node.endSession('deleted', MESSAGES['create-cancelled']);
+                return;
+            }
+            node.scheduleSessionTimers(session);
+
+            // A single public broadcast is the same session viewed another way: its room is
+            // made now so a shared link works at once. It reuses this code, token and limit.
+            let publicRoom = null;
+            if (single) {
+                publicRoom = rooms.create({
+                    code, title, networkMode, token: relayToken, link: globalUrl, reachability,
+                    durationMinutes: session.durationMinutes, ownerName: name || 'Host',
+                    maxViewers: session.publicMaxViewers
+                });
+                node.roomRelay = publicRelay;
+                node.scheduleRoomTimer(publicRoom);
+            }
+            if (cancelled()) {
+                node.endSession('deleted', MESSAGES['create-cancelled']);
+                return;
+            }
+
+            node.emitState();
+            progress('finish');
+            respond({ ok: true, session: store.serialize(), room: publicRoom, createId: active.id });
+        } catch (error) {
+            if (!cancelled()) {
+                if (store.session) node.endSession('deleted', MESSAGES['create-cancelled']);
+                failCreate('bad-request');
+            }
+        }
+    });
+
+    on(socket, 'host:create-cancel', (payload, callback) => {
+        if (typeof payload === 'function') {
+            callback = payload;
+            payload = {};
+        }
+        if (!node.isHost(socket)) return fail(callback, 'host-only');
+        const active = node.activeCreate;
+        const requestedId = payload && payload.createId != null ? String(payload.createId) : '';
+        if (!active || active.socketId !== socket.id || (requestedId && requestedId !== active.id)) {
+            return safeCallback(callback, { ok: true });
+        }
+        node.cancelActiveCreate();
+        safeCallback(callback, { ok: true });
+    });
+
+    on(socket, 'host:delete', () => {
+        if (!node.isHost(socket)) return;
+        // A client that timed out also deletes: a create whose answer came too late
+        // must not publish a session after the person gave up.
+        node.cancelActiveCreate();
+        node.endSession('deleted', 'تم إيقاف البث وحذف الرمز.');
+    });
+
+    on(socket, 'host:select', ({ studentId } = {}, callback) => {
+        if (!node.isHost(socket)) return fail(callback, 'host-only');
+        const result = store.select(studentId);
+        if (!result.ok) return fail(callback, 'not-broadcasting');
+        node.sendToStudent(studentId, 'student:selected', { studentId });
+        node.emitState();
+        safeCallback(callback, { ok: true, studentId });
+    });
+
+    on(socket, 'host:stop-student', ({ studentId } = {}, callback) => {
+        if (!node.isHost(socket)) return fail(callback, 'host-only');
+        if (!store.get(studentId)) return fail(callback, 'peer-gone');
+        node.sendToStudent(studentId, 'host:stop', { studentId });
+        safeCallback(callback, { ok: true });
+    });
+
+    on(socket, 'host:pause-student', ({ studentId, paused } = {}, callback) => {
+        if (!node.isHost(socket)) return fail(callback, 'host-only');
+        if (!store.get(studentId)) return fail(callback, 'peer-gone');
+        node.sendToStudent(studentId, 'host:pause', { studentId, paused: Boolean(paused) });
+        safeCallback(callback, { ok: true });
+    });
+
+    on(socket, 'host:key', ({ studentId, key } = {}, callback) => {
+        if (!node.isHost(socket)) return fail(callback, 'host-only');
+        if (store.isGlobal()) return fail(callback, 'control-local-only');
+        if (!isAllowedControlKey(key)) return fail(callback, 'key-not-allowed');
+        if (!store.canSendKey(studentId)) return fail(callback, 'control-not-allowed');
+        node.sendToStudent(studentId, 'control:key', { studentId, key });
+        safeCallback(callback, { ok: true });
+    });
+
+    // The link's owner talks to every member without sharing a screen.
+    on(socket, 'host:audio', (meta, data) => {
+        if (!node.isHost(socket)) return;
+        forwardSessionAudio(socket.id, 'host', meta, data);
+    });
+}
+
+module.exports = { registerHostHandlers };

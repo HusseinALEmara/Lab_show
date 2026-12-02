@@ -2,8 +2,8 @@
 // what it is sharing (for the tray menu and the notification guard), and press one of the
 // few allowed keys when the person sharing allowed key control.
 const { ipcMain } = require('electron');
-const { appState, isAppWindow } = require('../app-state');
-const { isAllowedControlKey, pressControlKey } = require('../../../backend/security/keyboard-controls');
+const { appState, isAppWindow } = require('../start/app-state');
+const { isAllowedControlKey, pressControlKey } = require('../../../backend/security/key-control/keyboard-controls');
 
 function registerWindow({ refreshTray, updateNotificationGuard }) {
     ipcMain.on('window:fullscreen', (event, flag) => {

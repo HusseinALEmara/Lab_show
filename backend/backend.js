@@ -4,12 +4,12 @@
 // a message channel to the windows' process) and restarts it if it stops; tests start
 // it as a plain Node child process. It keeps nothing outside the folders it is given.
 const path = require('node:path');
-const { createLocalHostNode } = require('./server/server');
-const { createDeviceLoad } = require('./security/device-load');
-const { createPortMapper } = require('./reach/upnp');
-const { createTunnelRace } = require('./reach/tunnel-race');
-const { findHostByCodeOnLan } = require('./discovery/discovery');
-const { listLinksOnLan } = require('./discovery/link-list');
+const { createLocalHostNode } = require('./server/core/server');
+const { createDeviceLoad } = require('./security/limits/device-load');
+const { createPortMapper } = require('./reach/router/upnp');
+const { createTunnelRace } = require('./reach/tunnel/tunnel-race');
+const { findHostByCodeOnLan } = require('./discovery/asking/discovery');
+const { listLinksOnLan } = require('./discovery/asking/link-list');
 
 const channel = process.parentPort
     ? { send: (message) => process.parentPort.postMessage(message), on: (fn) => process.parentPort.on('message', (event) => fn(event.data)) }

@@ -4,7 +4,7 @@
   "version": "3.2.0",
   "description": "Screen sharing for classrooms and labs: each device serves its own broadcast, on the local network or across the internet, encrypted.",
   "author": "Lab show",
-  "main": "frontend/desktop/main.js",
+  "main": "frontend/desktop/start/main.js",
   "scripts": {
     "start": "electron .",
     "preview": "node backend/tools/dev/preview-server.js",

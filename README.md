@@ -108,24 +108,34 @@ self-signed TLS with certificate pinning, Cloudflare `cloudflared`, and electron
 
 ## Project layout
 
+Two folders, each nested by what its files do:
+
 ```
-frontend/   everything the person sees
-  desktop/    the desktop app: windows, tray, the bridge to the pages, settings
-  pages/      the screens: home, live broadcasts, the broadcast bar, the floating window
-  components/ shared parts of the screens: broadcasting, watching, settings
-  language/   Arabic and English texts
-  media/      picture quality and the WebSocket picture path
-  styles/     appearance
-  installer/  the Windows installer's icon and script
-backend/    the device's own server, in its own process
-  server/     the session server and its message handlers
-  sessions/   links, members and broadcasts in memory
-  reach/      reaching the device: router port, tunnel, public address
-  relay/      the TURN relay
-  discovery/  finding links and devices on the local network
-  security/   limits, locks and allowed keys
-  shared/     the link format and protocol, used by both sides
-  tools/      building the installer
+frontend/                 everything the person sees
+  desktop/                  the desktop app around the pages
+    start/                    where the app starts, and its shared state
+    bridges/                  what each page may ask of the app
+    windows/screens/          the main window, the broadcast bar, the room window
+    windows/tray/             the tray icon and its menu
+    ipc/                      the app's answers to the pages, one file per subject
+    config/                   where data is kept, settings, network options
+    system/                   capture consent, certificate pins, notifications
+  pages/                    home (create, join, live broadcasts), room, bar, floating
+  components/               broadcasting, watching, the screen, settings
+  language/                 the translator, and texts/ in Arabic and English
+  media/                    picture quality and the WebSocket picture path
+  styles/                   foundation/, pages/ and themes/
+  installer/                the Windows installer's icon and script
+backend/                  the device's own server, in its own process
+  server/                   core/, web/ (join page), encryption/ (TLS), messages/
+    handlers/                 host/, members/, public-broadcast/
+  sessions/                 links/ and public-broadcast/ in memory
+  reach/                    router/ (UPnP) and tunnel/ (Cloudflare)
+  relay/                    turn/ (the built-in relay) and match-making/
+  discovery/                asking/ and answering/ on the local network
+  security/                 limits/ and key-control/
+  shared/                   the link format and protocol, used by both sides
+  tools/build/              building the installer
 ```
 
 Every file starts with a short comment that says what it does.

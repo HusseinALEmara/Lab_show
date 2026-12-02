@@ -4,7 +4,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { app, ipcMain } = require('electron');
-const { appState, isAppWindow } = require('../app-state');
+const { appState, isAppWindow } = require('../start/app-state');
 
 const DEFAULTS = { blockNotifications: false };
 

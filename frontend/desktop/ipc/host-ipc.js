@@ -3,7 +3,7 @@
 // it may start sharing, and finding a code on the LAN or through the optional match-maker.
 const { ipcMain } = require('electron');
 const { io: connectToRelay } = require('socket.io-client');
-const { appState, isAppWindow } = require('../app-state');
+const { appState, isAppWindow } = require('../start/app-state');
 
 function registerHost({ certificatePins, backendProcess }) {
     // The link's fingerprint is the only trust for a device's direct address (certificate-pins.js).

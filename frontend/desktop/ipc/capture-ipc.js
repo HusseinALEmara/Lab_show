@@ -3,7 +3,7 @@
 // with the whole screen, and any request not armed so is refused. While a window captures,
 // the "your screen is being broadcast" bar shows; its button stops every capture.
 const { ipcMain, desktopCapturer, webContents } = require('electron');
-const { appState, isAppWindow } = require('../app-state');
+const { appState, isAppWindow } = require('../start/app-state');
 
 function registerCapture({ captureConsent, broadcastBar }) {
     ipcMain.handle('capture:arm', (event) => {

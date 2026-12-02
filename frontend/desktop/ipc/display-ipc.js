@@ -2,7 +2,7 @@
 // second screen), and back. The work area keeps the Windows taskbar visible and the normal
 // frame keeps the close button; no system settings page is opened.
 const { ipcMain, BrowserWindow, screen } = require('electron');
-const { isAppWindow } = require('../app-state');
+const { isAppWindow } = require('../start/app-state');
 
 function registerDisplay() {
     const saved = new Map(); // window id -> { bounds, maximized } before presenting

@@ -7,7 +7,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { app } = require('electron');
 const { chooseDataRoot, dataPaths, migrateFrom } = require('./app-storage');
-const { parseEnv } = require('../../../backend/reach/tunnel');
+const { parseEnv } = require('../../../backend/reach/tunnel/tunnel');
 
 // The application folder: desktop/, frontend/, backend/ and shared/ sit side by side.
 const APP_ROOT = path.join(__dirname, '..', '..', '..');
