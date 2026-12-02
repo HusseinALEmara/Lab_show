@@ -1,47 +1,46 @@
 {
   "name": "lab-show",
   "productName": "Lab show",
-  "version": "3.0.11",
+  "version": "3.1.0",
   "description": "تطبيق سطح مكتب لمشاركة الشاشات والتحكم داخل شبكة المختبر المحلية",
-  "main": "main.js",
+  "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
-    "preview": "node tools/preview-server.js",
-    "relay": "node tools/global-relay.js",
+    "preview": "node tools/dev/preview-server.js",
+    "relay": "node tools/dev/global-relay.js",
     "e2e": "node tests/e2e/run-e2e.js",
-    "test": "node --test \"tests/**/*.test.js\"",
-    "check": "node --check main.js && node --check preload.js && node --check src/ui/app.js && node --check renderer/room.js && node --check src/ui/i18n.js && node --check src/config/session-fields.js && node --check src/network/session-store.js && node --check src/network/room-store.js && node --check src/network/links.js && node --check src/network/upnp.js && node --check src/security/notifications.js && node --check src/network/turn-server.js && node --check src/network/tunnel.js && node --check src/network/backend.js && node --check src/network/discovery.js && node --check src/config/app-storage.js && node --check src/ui/settings.js && node --check src/media/ws-media.js && node --check tools/fetch-cloudflared.js && node --check src/network/server.js && node --check src/config/app-lifecycle.js && node --check src/security/keyboard-controls.js && node --check src/network/global-relay.js && node --check src/media/adaptive-quality.js && node --check src/config/protocol.js && node --check tools/global-relay.js && node --check tools/preview-server.js && node --check tools/build-icon.js && node --check src/security/attempt-limiter.js && node --check src/security/password-policy.js && node --check src/security/traffic-limiter.js && node --check src/network/net-utils.js && node --check src/network/errors.js && node --check src/network/join-page.js && node --check src/network/lan-probe.js && node --check src/network/socket-helpers.js",
-    "prebuild": "node tools/build-icon.js",
+    "test": "node --test --test-concurrency=1 \"tests/unit/**/*.test.js\" \"tests/integration/**/*.test.js\"",
+    "check": "node tools/dev/check-syntax.js",
+    "prebuild": "node tools/build/build-icon.js",
     "build": "electron-builder --win",
-    "test:1core": "sh tools/run-on-one-core.sh npm test"
+    "test:1core": "sh tools/dev/run-on-one-core.sh npm test",
+    "test:electron": "electron tests/electron/pinning-check.js"
   },
   "build": {
     "appId": "com.labshow.desktop",
     "productName": "Lab show",
     "compression": "normal",
     "directories": {
-      "output": "dist"
+      "output": "dist",
+      "buildResources": "installer"
     },
     "files": [
-      "main.js",
-      "preload.js",
-      "src/**/*",
-      "renderer/**/*",
+      "desktop/**/*",
+      "frontend/**/*",
+      "backend/**/*",
+      "shared/**/*",
       "package.json",
-      "!.container/**",
+      "!**/*.md",
+      "!.env*",
       "!dist/**",
       "!tests/**",
-      "!PLAN.md",
-      "!APPLICATION_VISION.md",
-      "!*.bat",
-      "!*.ps1",
-      "!resources/**",
-      "!.env*",
-      "!.github/**",
-      "!tools/**"
+      "!tools/**",
+      "!installer/**",
+      "!docs/**",
+      "!.github/**"
     ],
     "win": {
-      "icon": "build/icon.ico",
+      "icon": "installer/icon.ico",
       "signAndEditExecutable": false,
       "target": [
         {
@@ -51,7 +50,7 @@
           ]
         }
       ],
-      "artifactName": "Lab-show-Setup-${version}.${ext}"
+      "artifactName": "Lab-show-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -64,30 +63,41 @@
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
       "installerLanguages": [
-        "ar_SA",
-        "en_US"
+        "ar_SA"
       ],
-      "multiLanguageInstaller": true,
-      "include": "build/installer.nsh"
+      "multiLanguageInstaller": false,
+      "include": "installer/installer.nsh"
     },
     "extraResources": [
       {
-        "from": "resources/",
+        "from": "installer/bundled/",
         "to": ".",
         "filter": [
           "cloudflared.exe"
         ]
       }
-    ]
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "enableCookieEncryption": true
+    }
   },
   "dependencies": {
     "@nut-tree-fork/libnut-win32": "^2.7.5",
     "express": "^4.21.0",
+    "selfsigned": "^5.5.0",
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
-    "electron": "^35.0.0",
-    "electron-builder": "^25.1.8"
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }

@@ -27,8 +27,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          node tools/fetch-cloudflared.js cloudflared-linux-amd64 build-tmp/cloudflared
-          node tests/tunnel-smoke.js build-tmp/cloudflared
+          node tools/build/fetch-cloudflared.js cloudflared-linux-amd64 build-tmp/cloudflared
+          node tests/smoke/tunnel-smoke.js build-tmp/cloudflared
 
   build-windows:
     needs: test
@@ -42,7 +42,7 @@ jobs:
       - name: Ship cloudflared (checked against Cloudflare's published SHA-256)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node tools/fetch-cloudflared.js cloudflared-windows-amd64.exe resources/cloudflared.exe
+        run: node tools/build/fetch-cloudflared.js cloudflared-windows-amd64.exe installer/bundled/cloudflared.exe
       - name: Version
         id: version
         shell: bash
@@ -53,7 +53,7 @@ jobs:
         run: npx electron-builder --win --publish never
       - name: Install, run, update and uninstall on this Windows machine
         shell: pwsh
-        run: ./tools/windows-install-test.ps1
+        run: ./tools/build/windows-install-test.ps1
       # A pushed v* tag, or a manual run (which creates the tag v<package.json version>).
       - name: Publish the release (one Setup file)
         uses: softprops/action-gh-release@v2
@@ -61,10 +61,11 @@ jobs:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: Lab show ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || steps.version.outputs.tag }}
-          files: dist/Lab-show-Setup-*.exe
+          files: dist/Lab-show-Setup.exe
           body: |
-            حمّل الملف Lab-show-Setup وافتحه: تظهر نافذة التثبيت مباشرة (اختيار اللغة، مكان التثبيت، ثم تثبيت).
+            حمّل الملف Lab-show-Setup.exe وافتحه: تظهر شاشة التثبيت مباشرة (مكان التثبيت، ثم تثبيت).
+            رابط مباشر دائم لأحدث نسخة: https://github.com/HusseinALEmara/Lab_show/releases/latest/download/Lab-show-Setup.exe
             التحديث فوق نسخة سابقة يغلقها ويستبدلها تلقائياً.
 
-            Download Lab-show-Setup and open it: the installation window appears (language, folder, install).
+            Download Lab-show-Setup.exe and open it: the installation screen appears at once (folder, install).
             Installing over an older version closes and replaces it automatically.

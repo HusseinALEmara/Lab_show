@@ -37,4 +37,4 @@ coverage/
 *.temp
 *.pid
 *.seed
-/resources/cloudflared*
+/installer/bundled/cloudflared*

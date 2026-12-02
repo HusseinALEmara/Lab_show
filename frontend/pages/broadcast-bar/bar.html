@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
+    <title>Lab show</title>
+    <style>
+        html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+        body {
+            font-family: system-ui, "Segoe UI", Tahoma, sans-serif;
+            display: flex; align-items: center; justify-content: center;
+            -webkit-user-select: none; user-select: none;
+        }
+        .bar {
+            display: flex; align-items: center; gap: 10px;
+            height: 36px; padding: 0 6px 0 14px; border-radius: 18px;
+            background: #b91c1c; color: #fff; font-size: 14px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+            -webkit-app-region: drag;
+        }
+        .dot { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: pulse 1.4s infinite; }
+        @keyframes pulse { 50% { opacity: 0.35; } }
+        button {
+            -webkit-app-region: no-drag; cursor: pointer;
+            border: 0; border-radius: 14px; height: 26px; padding: 0 12px;
+            background: #fff; color: #b91c1c; font: inherit; font-weight: 600;
+        }
+        button:focus-visible { outline: 2px solid #fde68a; outline-offset: 2px; }
+    </style>
+</head>
+
+<body>
+    <div class="bar" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="label">شاشتك تُبث الآن</span>
+        <button id="stop" type="button">إيقاف البث</button>
+    </div>
+    <script src="bar.js"></script>
+</body>
+
+</html>
