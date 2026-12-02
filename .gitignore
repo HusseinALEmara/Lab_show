@@ -23,9 +23,15 @@ config.local.*
 .DS_Store
 Thumbs.db
 
-# Development-only files (not published; tests stay in the repository
-# but are left out of the installer by package.json "build.files")
+# Kept on the developer's computer, never published to GitHub (founder's order, 2026-12-02):
+# notes, change records and design drafts (every Markdown file but README.md), and the
+# personal setup helpers. The tests stay published: GitHub runs them before every build.
 /PLAN.md
+*.md
+!/README.md
+/docs/
+/tools/dev/setup/
+/tools/dev/run-on-one-core.sh
 
 # Obsolete/local files
 /lab_show.txt

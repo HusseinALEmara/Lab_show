@@ -1,3 +1,4 @@
+// Checking and cleaning what people type: codes, titles and durations.
 const MAX_TITLE_LENGTH = 80;
 const CODE_PATTERN = /^(?:\d{6}|[A-Z2-9]{12})$/;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

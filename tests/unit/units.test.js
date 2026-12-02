@@ -1,3 +1,4 @@
+// Tests of single parts and of the pages' source: media quality, file layout, page rules.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,6 +10,56 @@ const lifecycle = require('../../desktop/config/app-lifecycle');
 const protocol = require('../../shared/protocol');
 const { createQualityController, createBacklogAdapter, MIN_BITRATE, MAX_BITRATE, INITIAL_BITRATE } = require('../../frontend/media/adaptive-quality');
 const { safeResolve, ROOT } = require('../../tools/dev/preview-server');
+
+
+// The main screen's behaviour, split by page into folders beside index.html (and the
+// broadcast components it uses), read as one text for the source checks below.
+function readHomeScripts() {
+    const root = path.join(__dirname, '..', '..', 'frontend');
+    const files = [];
+    const walk = (dir) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (entry.name.endsWith('.js')) files.push(full);
+        }
+    };
+    walk(path.join(root, 'pages', 'home'));
+    walk(path.join(root, 'components', 'broadcast'));
+    return files.sort().map((file) => fs.readFileSync(file, 'utf8')).join(String.fromCharCode(10));
+}
+
+
+// Every file of a folder (recursively), read as one text for source checks.
+function readTree(...parts) {
+    const fsx = require('node:fs');
+    const pathx = require('node:path');
+    const out = [];
+    const walk = (dir) => {
+        for (const entry of fsx.readdirSync(dir, { withFileTypes: true })) {
+            const full = pathx.join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (entry.name.endsWith('.js')) out.push(full);
+        }
+    };
+    walk(pathx.join(__dirname, '..', '..', ...parts));
+    return out.sort().map((file) => fsx.readFileSync(file, 'utf8')).join(String.fromCharCode(10));
+}
+
+
+// The look of the pages, split into numbered files applied in order, read as one text.
+function readStyles() {
+    const dir = path.join(__dirname, '..', '..', 'frontend', 'styles');
+    return fs.readdirSync(dir).filter((name) => name.endsWith('.css')).sort()
+        .map((name) => fs.readFileSync(path.join(dir, name), 'utf8')).join(String.fromCharCode(10));
+}
+
+
+// The interface texts (arabic.js, english.js) and the engine that shows them, as one text.
+function readLanguages() {
+    const dir = path.join(__dirname, '..', '..', 'frontend', 'language');
+    return ['arabic.js', 'english.js', 'i18n.js'].map((name) => fs.readFileSync(path.join(dir, name), 'utf8')).join(String.fromCharCode(10));
+}
 
 test('generated session codes are 12 characters from the unambiguous alphabet', () => {
     const seen = new Set();
@@ -132,7 +183,7 @@ test('backlog adapter lowers quality under congestion and restores it when clear
 });
 
 test('the screen is captured at 1080p/60 and WebSocket fallback starts within two seconds', () => {
-    const app = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'home', 'app.js'), 'utf8');
+    const app = readHomeScripts();
     const room = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'room', 'room.js'), 'utf8');
     const ws = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'media', 'ws-media.js'), 'utf8');
     for (const source of [app, room]) {
@@ -226,7 +277,7 @@ test('the interface loads the files the installer ships', () => {
 
 test('live broadcasts are a page reached by one merged button with a back button', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'home', 'index.html'), 'utf8');
-    const app = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'home', 'app.js'), 'utf8');
+    const app = readHomeScripts();
     assert.match(html, /class="pane welcome-pane"/);
     assert.match(html, /class="pane live-pane" id="livePage"/, 'live broadcasts are a real page');
     assert.match(html, /id="btnOpenLive"/, 'the merged home button exists');
@@ -237,22 +288,24 @@ test('live broadcasts are a page reached by one merged button with a back button
     assert.ok(!/id="introCopy"[\s\S]{0,400}id="btnOpenLive"/.test(html), 'no second header button');
     assert.doesNotMatch(html, /class="drawer-backdrop"/, 'no pop-up drawer remains');
     assert.doesNotMatch(html, /id="btnView(Incoming|Live)"/, 'no extra hidden viewing buttons');
-    assert.match(app, /btnOpenLive\.addEventListener\('click', \(\) => openLivePage\(true\)\)/);
-    assert.match(app, /if \(!liveComments\.hidden\) return setLiveComments\(false\);/,
+    assert.match(app, /btnOpenLive\.addEventListener\('click', \(\) => H\.openLivePage\(true\)\)/);
+    assert.match(app, /if \(!el\.liveComments\.hidden\) return H\.setLiveComments\(false\);/,
         'Back closes the comments area before leaving');
     assert.match(app, /btnBackFromLive\.addEventListener\('click'/);
-    assert.match(app, /socket\.on\('media:video'/);
-    assert.match(app, /socket\.on\('webrtc:offer'/);
-    assert.match(app, /socket\.emit\('host:answer', \{ studentId: id, answer \}\)/);
+    // Each member serves its own screen; the owner watches it on the member's own server.
+    assert.match(app, /socket\.on\('session:feed', \(feed\) => H\.watchFeed\(feed\)\)/);
+    assert.match(app, /socket\.on\('session:feed-ended'/);
+    assert.match(app, /LabShowBroadcastViewer\.create\(\)/, 'one viewer per member');
+    assert.doesNotMatch(app, /student:offer|student:media|host:answer/, 'no screen passes through the owner\'s server');
     for (const id of ['liveBrowse', 'drawerEmpty', 'drawerList',
         'liveWatch', 'drawerVideo', 'drawerVideoTitle', 'drawerSuggestions']) {
         assert.match(html, new RegExp(`id="${id}"`), `${id} exists`);
     }
     assert.match(html, /class="live-grid" id="drawerList"/);
     assert.match(app, /className = 'live-badge'/, 'live tiles get a live badge');
-    assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'styles', 'styles.css'), 'utf8'),
+    assert.match(readStyles(),
         /@keyframes live-thumb-move/, 'the thumbnails move');
-    assert.match(app, /function renderLivePage\(\)/);
+    assert.match(app, /H\.renderLivePage = \(\) =>/);
     assert.match(app, /function selectBroadcast\(entry\)/);
     assert.match(app, /incomingStreams\.get\(String\(student\.id\)\)/, 'each sender keeps its own stream');
     assert.doesNotMatch(html, /id="sessionSide(Panel|List|Heading|Empty)"/,
@@ -262,7 +315,7 @@ test('live broadcasts are a page reached by one merged button with a back button
         'liveCommentForm', 'liveCommentInput']) {
         assert.match(html, new RegExp(`id="${id}"`), `${id} exists`);
     }
-    const css = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'styles', 'styles.css'), 'utf8');
+    const css = readStyles();
     assert.match(css, /\.live-comments \{[^}]*min-height: 0[^}]*max-height:/,
         'comments are bounded and scroll in their own area');
     assert.match(css, /\.live-watch \.video-box \{[^}]*flex: 0 0 auto/, 'the picture never shrinks');
@@ -273,8 +326,8 @@ test('live broadcasts are a page reached by one merged button with a back button
 
 test('the create-link page manages one broadcast with a typed limit and a simple display output', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'home', 'index.html'), 'utf8');
-    const app = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'home', 'app.js'), 'utf8');
-    const main = fs.readFileSync(path.join(__dirname, '..', '..', 'desktop', 'main.js'), 'utf8');
+    const app = readHomeScripts();
+    const main = readTree('desktop');
     const preload = fs.readFileSync(path.join(__dirname, '..', '..', 'desktop', 'preload.js'), 'utf8');
     const roomHtml = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'room', 'room.html'), 'utf8');
     const room = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'room', 'room.js'), 'utf8');
@@ -308,12 +361,13 @@ test('the creator types the code; no random code or generated-code display remai
     const html = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'home', 'index.html'), 'utf8');
     const roomHtml = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'room', 'room.html'), 'utf8');
     const room = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'room', 'room.js'), 'utf8');
-    const app = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'home', 'app.js'), 'utf8');
-    const server = fs.readFileSync(path.join(__dirname, '..', '..', 'backend', 'server', 'server.js'), 'utf8');
-    const i18n = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'language', 'i18n.js'), 'utf8');
+    const app = readHomeScripts();
+    const server = fs.readFileSync(path.join(__dirname, '..', '..', 'backend', 'server', 'handlers', 'host-handlers.js'), 'utf8')
+        + fs.readFileSync(path.join(__dirname, '..', '..', 'backend', 'sessions', 'session-lifecycle.js'), 'utf8');
+    const i18n = readLanguages();
     assert.match(html, /id="meshCode"[^>]*type="text"/, 'the creator enters the code');
-    assert.match(app, /MANUAL_CODE_PATTERN = \/\^\(\?:\\d\{6\}\|\[A-Z2-9\]\{12\}\)\$\//);
-    assert.match(app, /if \(!MANUAL_CODE_PATTERN\.test\(code\)\)/, 'an empty or bad code stops creation');
+    assert.match(app, /MANUAL_CODE_PATTERN: \/\^\(\?:\\d\{6\}\|\[A-Z2-9\]\{12\}\)\$\//);
+    assert.match(app, /if \(!H\.MANUAL_CODE_PATTERN\.test\(code\)\)/, 'an empty or bad code stops creation');
     assert.match(app, /^\s+code,$/m, 'the typed code is sent to the server');
     assert.match(server, /reserveChosenCode\(requestedCode\)/, 'the server uses the supplied code');
     assert.doesNotMatch(server, /reserveUniqueCode/, 'no random session code is made');
@@ -329,16 +383,17 @@ test('the creator types the code; no random code or generated-code display remai
 
 test('a link starts the broadcast immediately and keeps the password off the link', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'home', 'index.html'), 'utf8');
-    const app = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'home', 'app.js'), 'utf8');
+    const app = readHomeScripts();
     const links = fs.readFileSync(path.join(__dirname, '..', '..', 'shared', 'links.js'), 'utf8');
-    const server = fs.readFileSync(path.join(__dirname, '..', '..', 'backend', 'server', 'server.js'), 'utf8');
-    const i18n = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'language', 'i18n.js'), 'utf8');
+    const server = fs.readFileSync(path.join(__dirname, '..', '..', 'backend', 'server', 'handlers', 'host-handlers.js'), 'utf8')
+        + fs.readFileSync(path.join(__dirname, '..', '..', 'backend', 'sessions', 'session-lifecycle.js'), 'utf8');
+    const i18n = readLanguages();
     assert.doesNotMatch(html, /id="btnStartBroadcast"/, 'no start-broadcast button');
     assert.doesNotMatch(html, /id="btnOpenRoom"/, 'no separate public-broadcast start button');
-    assert.match(app, /startScreenBroadcast\(\)/, 'sharing begins when the person joins');
+    assert.match(app, /H\.startMyBroadcast\(\{ title: name, networkMode: parsed\.mode \}\)/, 'sharing begins when the person joins');
     assert.doesNotMatch(app, /openBroadcastWindow/, 'creating a link never opens a second window');
     assert.doesNotMatch(app, /api\.openRoom\(/, 'the app page never opens a room window');
-    assert.match(app, /function startInlineBroadcast\(\)/, 'the owner broadcast stays in the page');
+    assert.match(app, /H\.startInlineBroadcast = \(\) =>/, 'the owner broadcast stays in the page');
     assert.doesNotMatch(app, /openBroadcastsDrawer\(true\)/, 'creating a link does not pop open a page');
     assert.match(app, /btnOpenLive\.addEventListener/, 'viewing is started from the merged home button');
     assert.match(app, /mode === 'global' \? 180000 : 20000/, 'a global link waits for its tunnel');
@@ -358,10 +413,10 @@ test('a link starts the broadcast immediately and keeps the password off the lin
 
 test('one typed code gates entry; the live window owns preview and mic controls', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'home', 'index.html'), 'utf8');
-    const css = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'styles', 'styles.css'), 'utf8');
-    const app = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'home', 'app.js'), 'utf8');
+    const css = readStyles();
+    const app = readHomeScripts();
     const links = fs.readFileSync(path.join(__dirname, '..', '..', 'shared', 'links.js'), 'utf8');
-    const i18n = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'language', 'i18n.js'), 'utf8');
+    const i18n = readLanguages();
 
     // Exactly one human-entered secret, in the create form and in the join form.
     assert.equal((html.match(/id="mesh(?:Join)?Code"/g) || []).length, 2);
@@ -390,32 +445,32 @@ test('one typed code gates entry; the live window owns preview and mic controls'
     assert.match(css, /\.create-progress \{[\s\S]*?width: min\(100%, 360px\)[\s\S]*?font-size: 0\.68rem/);
     assert.match(app, /meshCreateStop\.addEventListener\('click'/);
     assert.match(app, /socket\.emit\('host:create-cancel', \{ createId: id \}\)/);
-    assert.match(app, /createSeq \+= 1;[\s\S]{0,200}resetCreateButton\(\)/, 'a stopped create ignores its late reply');
-    assert.match(app, /function createStillActive\(id\)[\s\S]{0,120}creatingLink/, 'stop works before the socket is ready');
-    assert.match(app, /await connectToHost\(info\.port, info\.hostSecret\);[\s\S]{0,160}createStillActive\(seq\)/,
+    assert.match(app, /progress\.seq \+= 1;[\s\S]{0,200}resetCreateButton\(\)/, 'a stopped create ignores its late reply');
+    assert.match(app, /H\.createStillActive = \(id\) => progress\.active/, 'stop works before the socket is ready');
+    assert.match(app, /await connectToOwnServer\(info\.port, info\.hostSecret\);[\s\S]{0,160}createStillActive\(seq\)/,
         'a stopped create is never sent to the node');
 
     // Preview lives inside the live window, with its own close control.
     assert.match(html, /id="btnPreviewOwnBroadcast"[^>]*hidden[\s\S]{0,120}room\.previewMine/);
     assert.match(html, /id="btnCloseSelfPreview"[^>]*hidden[\s\S]{0,120}room\.closePreview/);
-    assert.match(app, /btnPreviewOwnBroadcast\.addEventListener\('click', openSelfPreview\)/);
-    assert.match(app, /btnCloseSelfPreview\.addEventListener\('click', closeSelfPreview\)/);
-    assert.match(app, /if \(selfPreviewOpen\) return closeSelfPreview\(\)/, 'Back closes the preview first');
+    assert.match(app, /btnPreviewOwnBroadcast\.addEventListener\('click', H\.openSelfPreview\)/);
+    assert.match(app, /btnCloseSelfPreview\.addEventListener\('click', H\.closeSelfPreview\)/);
+    assert.match(app, /if \(state\.selfPreviewOpen\) return H\.closeSelfPreview\(\)/, 'Back closes the preview first');
 
     // One floating mic, hidden at first and available in both broadcast layouts.
     assert.match(html, /class="floating-mic" id="btnFloatingMic"[^>]*hidden aria-pressed="false"/);
     assert.match(css, /\.floating-mic \{[\s\S]*?position: fixed[\s\S]*?z-index: 60/);
     assert.match(app, /btnFloatingMic\.hidden = !sessionIsActive\(\)/);
-    assert.match(app, /if \(RoomInline && RoomInline\.active\) return true/, 'a joined viewer also gets the mic');
+    assert.match(app, /if \(H\.RoomInline && H\.RoomInline\.active\) return true/, 'a joined viewer also gets the mic');
     assert.match(app, /onLive: \(\) => \{[\s\S]*?syncFloatingMic\(\);[\s\S]*?\}/, 'ending the inline room hides the mic');
-    assert.match(app, /RoomInline\.setMic\(!RoomInline\.micOn\)/);
+    assert.match(app, /RoomInline\.setMic\(!H\.RoomInline\.micOn\)/);
     assert.match(app, /myRole === 'host' \? 'host:audio' : 'student:audio'/, 'the creator can talk too');
 });
 
 test('the broadcast page toggles bounded comments without covering the picture', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'room', 'room.html'), 'utf8');
     const js = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'pages', 'room', 'room.js'), 'utf8');
-    const css = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'styles', 'styles.css'), 'utf8');
+    const css = readStyles();
     assert.match(html, /id="btnToggleComments"/, 'the comments icon is under the picture');
     assert.match(html, /id="btnRoomBack"/, 'Back is available in the broadcast page');
     assert.match(html, /id="commentsCard"[^>]*hidden/, 'comments start closed');
@@ -432,7 +487,7 @@ test('the broadcast page toggles bounded comments without covering the picture',
 test('the Windows shortcut and installer use the exact in-app logo', () => {
     const root = path.join(__dirname, '..', '..');
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-    const main = fs.readFileSync(path.join(root, 'desktop', 'main.js'), 'utf8');
+    const main = readTree('desktop');
     assert.equal(pkg.build.win.icon, 'installer/icon.ico');
     assert.equal(pkg.scripts.prebuild, 'node tools/build/build-icon.js', 'the icon is regenerated on build');
     for (const file of ['installer/icon.ico', 'installer/icon.png', 'frontend/assets/app-icon.png', 'frontend/assets/logo.png']) {

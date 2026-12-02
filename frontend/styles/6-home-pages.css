@@ -1,0 +1,150 @@
+/* The main screen pages: intro, cards and forms, the two tabs, the broadcast page, button sizes. */
+
+/* ---------- Desktop pages: intro, cards and forms ---------- */
+.pane-intro { display: flex; flex-direction: column; gap: 8px; max-width: 82ch; }
+.pane-intro .hint { margin: 0; font-size: clamp(0.86rem, 0.3vw + 0.8rem, 0.96rem); line-height: 1.8; }
+.intro-row {
+    flex-direction: row; align-items: center; justify-content: space-between;
+    gap: 18px; max-width: none; flex-wrap: wrap;
+}
+.intro-copy { min-width: 0; }
+/* The live-page button sits directly under Create and matches its size exactly. */
+.live-open-btn { margin-top: 10px; width: 100%; min-height: var(--btn-height); }
+
+/* The two ways in are two tabs of the same page, never one split screen. */
+.welcome-pane { max-width: 1000px; }
+.page-tabs {
+    display: flex; gap: 6px; padding: 6px; width: fit-content; max-width: 100%;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px;
+}
+.page-tab {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    min-height: 48px; padding: 8px 18px; text-align: start; cursor: pointer;
+    border: 1px solid transparent; border-radius: 10px;
+    background: transparent; color: var(--muted);
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.page-tab strong { font-size: 0.95rem; font-weight: 800; color: inherit; }
+.page-tab small { font-size: 0.72rem; color: var(--muted); }
+.page-tab:hover { background: rgba(34, 174, 196, 0.10); color: var(--text); }
+.page-tab.active { background: var(--panel); border-color: var(--teal); color: var(--text); }
+.page-tab.active small { color: var(--teal-bright); }
+.page-tab:focus-visible { outline: 2px solid var(--teal-bright); outline-offset: 2px; }
+
+.action-card { display: flex; flex-direction: column; padding: clamp(18px, 2vw, 26px); }
+.card-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.card-heading h3 { font-size: 1.02rem; }
+.card-heading .pill { margin-inline-start: auto; }
+.action-card > .hint { margin: 0 0 6px; max-width: 54ch; }
+
+.field { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.field .field-label { margin: 0; font-size: 0.79rem; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.action-card .title-input, .action-card select { padding: 10px 12px; font-size: 0.9rem; }
+.action-card > .btn-primary, .action-card > .btn-secondary { margin-top: 18px; }
+.action-card .status-text { text-align: start; margin-top: 8px; }
+
+.link-box {
+    margin-top: 16px; padding: 12px 14px; border-radius: 11px;
+    border: 1px dashed var(--border); background: var(--panel-2);
+}
+.link-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.link-header .field-label { margin: 0; }
+.link-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.link-row .link-text { flex: 1 1 auto; min-width: 0; }
+
+/* ---------- Broadcast page ---------- */
+.broadcast-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding-bottom: 12px; border-bottom: 1px solid var(--border); flex: 0 0 auto;
+}
+.broadcast-header h2, .broadcast-header h3 { margin: 0; font-size: clamp(1.1rem, 0.5vw + 1rem, 1.4rem); }
+.broadcast-titles { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.broadcast-meta {
+    font-size: 0.78rem; color: var(--muted); background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px;
+}
+.broadcast-meta:empty { display: none; }
+.broadcast-body { display: flex; flex-direction: column; gap: clamp(16px, 1.8vw, 24px); }
+.broadcast-pane .broadcaster-card,
+.broadcast-pane .viewer-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 320px);
+    gap: clamp(16px, 1.8vw, 26px);
+    align-items: start;
+    padding: clamp(16px, 1.6vw, 22px);
+}
+.broadcaster-controls, .viewer-controls { display: flex; flex-direction: column; gap: 12px; }
+.viewer-controls .btn-secondary { width: 100%; }
+.status-row {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    font-size: 0.84rem; color: var(--muted);
+}
+.relay-control {
+    display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+    padding-top: 12px; border-top: 1px solid var(--border);
+}
+.relay-control span { font-size: 0.76rem; color: var(--muted); line-height: 1.5; }
+.key-pad {
+    margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+}
+.key-pad .field-label { margin: 0 0 8px; }
+.key-pad .remote-key-grid { gap: 6px; }
+.key-pad .remote-key-grid button { min-height: 32px; font-size: 0.76rem; }
+.self-label {
+    position: absolute; inset-block-end: 10px; inset-inline-start: 10px; z-index: 15;
+    font-size: 0.76rem; color: #fff; background: rgba(0, 0, 0, 0.72);
+    padding: 3px 9px; border-radius: 7px;
+}
+.waiting-card {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; text-align: center; padding: clamp(40px, 7vw, 90px) 24px;
+    border-style: dashed; background: var(--panel-2);
+}
+.waiting-card p { margin: 0; font-size: 0.95rem; color: var(--muted); }
+.waiting-card .placeholder-icon { font-size: 2.4rem; }
+#btnBackToWelcome { flex: 0 0 auto; }
+
+/* The video box stays hidden until a card that owns one is shown. */
+.video-box { display: none; }
+.broadcaster-card .video-box, .viewer-card .video-box { display: flex; }
+
+#btnViewLive { margin-top: 12px; }
+
+/* ---------- Buttons scale with the space available ---------- */
+.btn-primary, .btn-secondary, .btn-danger, .btn-warning, .btn-ghost {
+    min-height: var(--btn-height);
+    padding: calc(var(--btn-height) / 6) calc(var(--btn-height) / 2.4);
+    font-size: var(--btn-font);
+}
+.btn-primary:focus-visible, .btn-secondary:focus-visible, .btn-danger:focus-visible,
+.btn-warning:focus-visible, .btn-ghost:focus-visible, .page-tab:focus-visible {
+    outline: 2px solid var(--teal-bright); outline-offset: 2px;
+}
+.video-btn { width: clamp(32px, 2.6vw, 40px); height: clamp(32px, 2.6vw, 40px); }
+.btn-row, .split-row { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.share-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+
+/* ---------- Narrower windows: one column, still readable ---------- */
+@media (max-width: 960px) {
+    .broadcast-pane .broadcaster-card,
+    .broadcast-pane .viewer-card { grid-template-columns: 1fr; }
+    .broadcast-pane .video-box { max-height: 54vh; }
+}
+@media (max-width: 620px) {
+    .form-row { grid-template-columns: 1fr; gap: 0; }
+    .link-row { flex-direction: column; align-items: stretch; }
+    .share-row { grid-template-columns: 1fr; }
+    .broadcast-header { flex-wrap: wrap; }
+    .page-tabs { width: 100%; }
+    .page-tab { flex: 1 1 0; align-items: center; text-align: center; }
+}
+
+/* Links on the local network, in the join tab: a short list, each with its copy button. */
+.local-links { margin: 0.6rem 0 0.9rem; padding: 0.7rem; border: 1px solid var(--border, rgba(255, 255, 255, 0.12)); border-radius: 12px; }
+.local-link-list { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.45rem; max-height: 220px; overflow-y: auto; }
+.local-link-item { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 0.6rem; align-items: center; padding: 0.5rem 0.6rem; border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
+.local-link-title { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.local-link-meta { grid-column: 1; font-size: 0.78rem; opacity: 0.75; }
+.local-link-text { grid-column: 1 / -1; font-size: 0.72rem; direction: ltr; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.8; }
+.local-link-item button { grid-column: 2; grid-row: 1 / span 2; }

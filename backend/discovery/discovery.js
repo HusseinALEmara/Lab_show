@@ -1,3 +1,5 @@
+// Finding a session on the LAN by its code: asks every Lab show device by UDP broadcast
+// and returns the address of the one that owns the code.
 const dgram = require('node:dgram');
 const os = require('node:os');
 const { UDP_DISCOVERY_PORT } = require('./lan-probe');

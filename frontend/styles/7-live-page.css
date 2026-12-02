@@ -1,0 +1,138 @@
+/* The live broadcasts page, its comments, the floating microphone, reduced motion, hidden icons. */
+
+/* ---------- One merged session: the form owns the whole home page ---------- */
+.welcome-grid { display: block; }
+.welcome-main { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.drawer-list {
+    list-style: none; margin: 0; padding: 0;
+    display: flex; flex-direction: column; gap: 8px;
+    max-height: 46vh; overflow-y: auto;
+}
+.drawer-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 11px; border: 1px solid var(--border);
+    border-radius: 10px; background: var(--panel-2); font-size: 0.83rem;
+}
+.drawer-item .name {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: auto;
+}
+
+/* ---------- Live broadcasts: a real page, browse then watch ---------- */
+.live-pane { max-width: 1200px; }
+.live-shell {
+    padding: var(--pad);
+    display: flex; flex-direction: column; gap: var(--gap);
+    min-height: 0; overflow-y: auto;
+}
+.drawer-body { min-height: 0; }
+#drawerEmpty { text-align: center; padding: 34px 10px; }
+#drawerEmpty[hidden] { display: none; }
+
+.live-grid {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(190px, 20vw, 250px), 1fr));
+    gap: var(--gap); max-height: 68vh; overflow-y: auto;
+}
+.live-card-button {
+    width: 100%; padding: 0; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--panel-2); color: var(--text); text-align: start; cursor: pointer;
+    display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+}
+.live-card-button:hover { filter: brightness(1.12); }
+.live-thumb {
+    position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+    background: linear-gradient(115deg, #0b2226, #123f45, #0b2226, #1a4b3c, #0b2226);
+    background-size: 300% 100%; animation: live-thumb-move 4s linear infinite;
+}
+.live-thumb::after {
+    content: ''; position: absolute; inset: 0;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0 2px, transparent 2px 6px);
+}
+.live-badge {
+    position: absolute; inset-block-start: 8px; inset-inline-start: 8px; z-index: 1;
+    padding: 3px 7px; border-radius: 5px; background: #b3261e; color: #fff;
+    font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em;
+    animation: live-badge-pulse 1.4s ease-in-out infinite;
+}
+.live-card-name {
+    display: block; padding: 0 10px 10px; font-size: 0.86rem; font-weight: 700;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: auto;
+}
+@keyframes live-thumb-move {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 300% 50%; }
+}
+@keyframes live-badge-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.live-watch {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
+    gap: var(--gap); align-items: start;
+}
+.live-watch .video-box { display: flex; min-height: clamp(240px, 52vh, 620px); }
+.live-watch.single { grid-template-columns: minmax(0, 1fr); }
+.live-watch.single .watch-side { display: none; }
+.watch-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.watch-side h4 { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.watch-side .drawer-list { max-height: 62vh; }
+.watch-side .drawer-item { cursor: pointer; }
+.watch-side .drawer-item:hover { filter: brightness(1.12); }
+.watch-side .drawer-item.is-active { border-color: var(--olive-bright); }
+.watch-side .live-badge { position: static; animation: none; }
+
+/* The comments panel is a sibling of the picture: it never covers or squeezes it. */
+.watch-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+.live-watch .video-box { flex: 0 0 auto; }
+.watch-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.watch-actions .status-text { margin: 0; text-align: start; flex: 1 1 160px; }
+.icon-btn.active { background: var(--card-selected); border-color: var(--teal-bright); color: var(--teal-bright); }
+.live-comments { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; max-height: min(38vh, 320px); }
+.live-comments h3 { margin: 0; font-size: 0.92rem; }
+.live-comments .comment-list { max-height: none; }
+.live-comments .status-text { margin: 0; text-align: start; }
+
+/* One microphone control floats above every pane. It stays hidden until a
+   broadcast is created/joined and starts switched off. */
+.floating-mic {
+    position: fixed;
+    inset-inline-end: 22px;
+    inset-block-end: 22px;
+    z-index: 60;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 1px solid var(--teal-bright);
+    background: var(--card);
+    color: var(--muted);
+    font-size: 1.45rem;
+    cursor: pointer;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+.floating-mic:hover { filter: brightness(1.15); }
+.floating-mic.active {
+    background: var(--olive);
+    color: #fff;
+    border-color: var(--olive-bright);
+}
+.floating-mic[hidden] { display: none; }
+
+@media (max-width: 960px) {
+    .live-watch { grid-template-columns: 1fr; }
+    .watch-side .drawer-list { max-height: 30vh; }
+}
+@media (max-width: 620px) {
+    #btnOpenLive { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .live-thumb, .live-badge { animation: none; }
+}
+
+/* Password fields: hidden by default, with a button to show what was typed. */
+.pw-row { display: flex; gap: 0.4rem; align-items: stretch; }
+.pw-row .title-input { flex: 1; min-width: 0; }
+.pw-toggle { white-space: nowrap; }
+
+/* An icon kept in the page but not shown (the other state of a two-state button). */
+.icon-hidden { display: none; }

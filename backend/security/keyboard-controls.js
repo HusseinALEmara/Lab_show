@@ -1,3 +1,5 @@
+// Remote key control: the short list of keys the link owner may press on a member's
+// device (only after that member allowed it, and only on a local network).
 const CONTROL_KEYS = Object.freeze({
     ArrowUp: 'up',
     ArrowDown: 'down',

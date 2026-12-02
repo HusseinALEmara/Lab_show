@@ -93,7 +93,7 @@ test('student:join locks a client after repeated wrong codes, and only that clie
         const token = created.session.relayToken;
 
         const guesser = visitor(io, '192.168.1.50');
-        const join = (socket, code) => socket.ask('student:join', { code, token, title: 'x', protocolVersion: 3 });
+        const join = (socket, code) => socket.ask('student:join', { code, token, title: 'x', protocolVersion: 5 });
         assert.equal((await join(guesser, 'AAAAAAAAAAAA')).error, 'bad-code');
         assert.equal((await join(guesser, 'BBBBBBBBBBBB')).error, 'bad-code');
         assert.equal((await join(guesser, 'CCCCCCCCCCCC')).error, 'too-many-attempts', 'the 3rd failure locks');
@@ -112,7 +112,7 @@ test('student:join: through the tunnel each visitor is limited by the address Cl
     try {
         const created = await host.ask('host:create', { code: CODE, durationMinutes: 60 });
         const token = created.session.relayToken;
-        const join = (socket, code) => socket.ask('student:join', { code, token, title: 'x', protocolVersion: 3 });
+        const join = (socket, code) => socket.ask('student:join', { code, token, title: 'x', protocolVersion: 5 });
         const attacker = visitor(io, '127.0.0.1', { 'cf-connecting-ip': '203.0.113.9' });
         for (let i = 0; i < 3; i += 1) await join(attacker, `WRONGCODE${i}AA`);
         assert.equal((await join(attacker, CODE)).error, 'too-many-attempts');
@@ -130,7 +130,7 @@ test('student:join: a wrong link TOKEN is counted too, even on a local session',
     try {
         await host.ask('host:create', { code: CODE, durationMinutes: 60 });
         const guesser = visitor(io, '10.0.0.9');
-        const join = (token) => guesser.ask('student:join', { code: CODE, token, title: 'x', protocolVersion: 3 });
+        const join = (token) => guesser.ask('student:join', { code: CODE, token, title: 'x', protocolVersion: 5 });
         assert.equal((await join('AAAAAAAAAAAA')).error, 'bad-token');
         assert.equal((await join(undefined)).error, 'bad-token', 'a join without the link is refused');
         assert.equal((await join('CCCCCCCCCCCC')).error, 'too-many-attempts');
@@ -150,7 +150,7 @@ test('room:join locks a client after repeated wrong link tokens', async () => {
         assert.equal(made.ok, true, JSON.stringify(made));
 
         const guesser = visitor(io, '172.16.0.4');
-        const join = (token) => guesser.ask('room:join', { code: CODE, token, name: 'x', protocolVersion: 3 });
+        const join = (token) => guesser.ask('room:join', { code: CODE, token, name: 'x', protocolVersion: 5 });
         assert.equal((await join('WRONGTOKEN01')).error, 'bad-token');
         assert.equal((await join('WRONGTOKEN02')).error, 'bad-token');
         assert.equal((await join('WRONGTOKEN03')).error, 'too-many-attempts');

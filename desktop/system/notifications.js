@@ -1,3 +1,5 @@
+// Hiding Windows pop-up notifications while the screen is broadcast (when the person asked
+// for it), with a copy on disk so a crash can never leave them switched off.
 const { execFile } = require('node:child_process');
 const fs = require('node:fs/promises');
 

@@ -1,3 +1,4 @@
+// Tests of the session state: members, sharing, key control and the relay tree.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createSessionStore, CONTROL_RATE_LIMIT } = require('../../backend/sessions/session-store');

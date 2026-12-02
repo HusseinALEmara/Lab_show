@@ -1,3 +1,4 @@
+// Starts the optional match-making relay on this computer (npm run relay).
 const { createGlobalRelay, DEFAULT_RELAY_PORT } = require('../../backend/relay/global-relay');
 
 const port = Number(process.env.LABSHOW_RELAY_PORT || DEFAULT_RELAY_PORT);

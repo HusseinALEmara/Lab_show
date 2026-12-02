@@ -1,3 +1,4 @@
+// Tests of the public broadcast state: joining, limits, microphones and comments.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {

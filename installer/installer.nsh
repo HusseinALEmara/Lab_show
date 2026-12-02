@@ -1,3 +1,5 @@
+; Additions to the Windows installer: close an old running copy before updating, and keep
+; the app's "data" folder on update but remove everything on uninstall.
 !include "getProcessInfo.nsh"
 Var pid
 

@@ -8,6 +8,8 @@ const dgram = require('node:dgram');
 const { createLocalHostNode, isOnLocalSubnet, secretsMatch } = require('../../backend/server/server');
 const { findHostByCodeOnLan } = require('../../backend/discovery/discovery');
 const { connect, ask, nextEvent, receivesWithin } = require('../helpers/helpers');
+const { buildLink } = require('../../shared/links');
+const { getLocalIPs } = require('../../backend/common/net-utils');
 
 const RENDERER_LINK_CODE = /^(?:\d{6}|[A-Z2-9]{12})$/;
 const CHOSEN_CODE = 'ABCDEFGHJKLM';
@@ -39,7 +41,7 @@ async function teacherWithSession(ctx, payload = { durationMinutes: 60 }) {
 async function sharingStudent(ctx, session, title, extra = {}) {
     const student = await ctx.open();
     const joined = await ask(student, 'student:join', {
-        code: session.code, token: session.relayToken, title, protocolVersion: 3, ...extra
+        code: session.code, token: session.relayToken, title, protocolVersion: 5, ...extra
     });
     assert.equal(joined.ok, true, joined.message);
     const preview = nextEvent(student, 'preview:start');
@@ -285,27 +287,63 @@ test('wrong code, ended session, and student leaving', async () => {
     }
 });
 
-test('WebRTC signaling is relayed between the broadcaster and the teacher only', async () => {
+// A member who shares its screen is the server of that broadcast: its own device serves
+// the picture, and only the link's owner is told where (the feed).
+function feedLinkFor(address, port = 45000) {
+    return buildLink({ kind: 'room', mode: 'local', endpoint: `${address}:${port}`, token: 'FEEDTOKEN234' });
+}
+
+test('a member\'s screen is served by its own device: only the owner learns where, and only its own address', async () => {
     const ctx = await startNode();
     try {
         const { teacher, session } = await teacherWithSession(ctx);
         const a = await sharingStudent(ctx, session, 'A');
         const b = await sharingStudent(ctx, session, 'B');
 
-        const offerSeen = nextEvent(teacher, 'webrtc:offer');
-        a.student.emit('student:offer', { studentId: a.id, offer: { type: 'offer', sdp: 'v=0-a' } });
-        assert.deepEqual(await offerSeen, { studentId: a.id, offer: { type: 'offer', sdp: 'v=0-a' } });
+        // The members here connect over loopback, so their own address is this computer's.
+        const own = feedLinkFor(getLocalIPs()[0] || '127.0.0.1');
+        const feedSeen = nextEvent(teacher, 'session:feed');
+        const bSees = receivesWithin(b.student, 'session:feed');
+        assert.deepEqual(await ask(a.student, 'student:feed', { link: own, code: 'FEEDCODE2345' }), { ok: true });
+        assert.deepEqual(await feedSeen, { studentId: a.id, link: own, code: 'FEEDCODE2345' });
+        assert.equal(await bSees, false, 'another member never learns the feed');
 
-        // A student cannot speak for another student.
-        const spoofSeen = receivesWithin(teacher, 'webrtc:offer');
-        b.student.emit('student:offer', { studentId: a.id, offer: { type: 'offer', sdp: 'spoof' } });
-        assert.equal(await spoofSeen, false);
+        // A feed must point at the member's own device and be a broadcast link with a code.
+        const elsewhere = feedLinkFor('10.9.8.7');
+        assert.equal((await ask(b.student, 'student:feed', { link: elsewhere, code: 'FEEDCODE2345' })).error, 'bad-feed');
+        assert.equal((await ask(b.student, 'student:feed', { link: own, code: 'no' })).error, 'bad-feed');
+        assert.equal((await ask(b.student, 'student:feed', { link: session.globalUrl, code: 'FEEDCODE2345' })).error, 'bad-feed',
+            'a session link is not a broadcast');
+        const outsider = await ctx.open();
+        assert.equal((await ask(outsider, 'student:feed', { link: own, code: 'FEEDCODE2345' })).ok, false);
 
-        const bSeen = receivesWithin(b.student, 'webrtc:answer');
-        const answerSeen = nextEvent(a.student, 'webrtc:answer');
-        teacher.emit('host:answer', { studentId: a.id, answer: { type: 'answer', sdp: 'v=0-t' } });
-        assert.equal((await answerSeen).answer.sdp, 'v=0-t');
-        assert.equal(await bSeen, false, 'the answer went to the broadcaster only');
+        // A window that signs in again learns every feed again.
+        const again = await ctx.open();
+        const replay = nextEvent(again, 'session:feed');
+        assert.deepEqual(await ask(again, 'host:register', { secret: ctx.info.hostSecret }), { ok: true });
+        assert.equal((await replay).studentId, a.id);
+    } finally {
+        await ctx.close();
+    }
+});
+
+test('a feed ends when its member stops sharing or leaves', async () => {
+    const ctx = await startNode();
+    try {
+        const { teacher, session } = await teacherWithSession(ctx);
+        const a = await sharingStudent(ctx, session, 'A');
+        const b = await sharingStudent(ctx, session, 'B');
+        const own = feedLinkFor(getLocalIPs()[0] || '127.0.0.1');
+        assert.equal((await ask(a.student, 'student:feed', { link: own, code: 'FEEDCODE2345' })).ok, true);
+        assert.equal((await ask(b.student, 'student:feed', { link: own, code: 'FEEDCODE2346' })).ok, true);
+
+        const stopped = nextEvent(teacher, 'session:feed-ended');
+        a.student.emit('student:stop');
+        assert.deepEqual(await stopped, { studentId: a.id });
+
+        const left = nextEvent(teacher, 'session:feed-ended');
+        b.student.disconnect();
+        assert.deepEqual(await left, { studentId: b.id });
     } finally {
         await ctx.close();
     }
@@ -377,6 +415,10 @@ test('incompatible protocol versions are refused', async () => {
         const { session } = await teacherWithSession(ctx);
         const old = await ctx.open();
         assert.equal((await ask(old, 'student:join', { code: session.code, title: 'x', protocolVersion: 1 })).ok, false);
+        // A 3.1 member would join but its screen would never arrive (it does not serve it itself).
+        const before = await ctx.open();
+        const refused = await ask(before, 'student:join', { code: session.code, token: session.relayToken, title: 'x', protocolVersion: 4 });
+        assert.equal(refused.error, 'incompatible');
     } finally {
         await ctx.close();
     }
@@ -486,27 +528,35 @@ test('global code: the link holds the public address the router opened', async (
         return { reachable: true, ip: '203.0.113.9', port: protocol === 'UDP' ? 40405 : 40404 };
     });
     try {
+        // Many shares to one: the members serve their own screens, so only the TLS port opens.
         const { session } = await teacherWithSession(ctx, { networkMode: 'global' });
-        assert.deepEqual(asked, [[ctx.info.tlsPort, 'TCP'], [ctx.info.turnPort, 'UDP']],
-            'this node\'s own TLS port (TCP, never the plain one) and its relay port (UDP)');
+        assert.deepEqual(asked, [[ctx.info.tlsPort, 'TCP']], 'this node\'s own TLS port (TCP, never the plain one)');
         assert.equal(new URL(session.globalUrl).searchParams.get('e'), '203.0.113.9:40404');
         assert.equal(new URL(session.globalUrl).searchParams.get('f'), ctx.info.tlsFingerprint,
             'the link pins this device\'s certificate');
         assert.match(session.globalUrl, /^https:\/\/203\.0\.113\.9:40404\/j\?/);
         assert.equal(session.reachability, 'internet');
-
-        // A device that proves it holds the link receives this device's relay, with
-        // credentials of this session only; the relay is on the opened UDP port.
         const token = new URL(session.globalUrl).searchParams.get('t');
         const joiner = await ctx.open();
-        const joined = await ask(joiner, 'student:join', { code: session.code, title: 'x', token, protocolVersion: 4 });
+        const joined = await ask(joiner, 'student:join', { code: session.code, title: 'x', token, protocolVersion: 5 });
         assert.equal(joined.ok, true);
-        assert.equal(joined.iceServers.length, 1);
-        assert.deepEqual(joined.iceServers[0].urls, ['turn:203.0.113.9:40405?transport=udp']);
-        assert.match(joined.iceServers[0].username, /^ls-[0-9a-f]{12}$/);
-        assert.ok(joined.iceServers[0].credential.length >= 20);
+        assert.equal(joined.iceServers, undefined, 'a member is not handed this device\'s relay');
+
+        // One broadcast to everyone streams from this device: it also opens its relay (UDP), and a
+        // viewer that proves it holds the link receives credentials of this broadcast only.
+        asked.length = 0;
+        const single = await teacherWithSession(ctx, { networkMode: 'global', broadcastMode: 'single' });
+        assert.deepEqual(asked, [[ctx.info.tlsPort, 'TCP'], [ctx.info.turnPort, 'UDP']]);
+        const singleToken = new URL(single.session.globalUrl).searchParams.get('t');
+        const watcher = await ctx.open();
+        const watching = await ask(watcher, 'room:join', { code: single.session.code, token: singleToken, name: 'v', protocolVersion: 5 });
+        assert.equal(watching.ok, true, watching.message);
+        assert.equal(watching.iceServers.length, 1);
+        assert.deepEqual(watching.iceServers[0].urls, ['turn:203.0.113.9:40405?transport=udp']);
+        assert.match(watching.iceServers[0].username, /^ls-[0-9a-f]{12}$/);
+        assert.ok(watching.iceServers[0].credential.length >= 20);
         const refused = await ctx.open();
-        const noToken = await ask(refused, 'student:join', { code: session.code, title: 'x' });
+        const noToken = await ask(refused, 'room:join', { code: single.session.code, name: 'x', protocolVersion: 5 });
         assert.equal(noToken.ok, false);
         assert.equal(noToken.iceServers, undefined, 'no relay credentials without the link');
     } finally {
@@ -572,7 +622,7 @@ async function viewer(ctx, room, name) {
     const socket = await ctx.open();
     const link = new URL(room.link);
     const joined = await ask(socket, 'room:join', {
-        code: room.code, token: link.searchParams.get('t'), name, protocolVersion: 3
+        code: room.code, token: link.searchParams.get('t'), name, protocolVersion: 5
     });
     assert.equal(joined.ok, true, joined.message);
     return { socket, id: joined.viewerId, joined };
@@ -597,7 +647,7 @@ test('one session is the same entity as its single public broadcast', async () =
         const created = await ask(hostSocket, 'host:create', {
             code: CHOSEN_CODE, title: 'Shared lab', durationMinutes: 60, networkMode: 'local',
             username: 'Host', maxViewers: 20,
-            broadcastMode: 'single', publicMaxViewers: 0, protocolVersion: 3
+            broadcastMode: 'single', publicMaxViewers: 0, protocolVersion: 5
         }, 10000);
         assert.equal(created.ok, true, created.message);
         assert.equal(created.session.broadcastMode, 'single');
@@ -614,13 +664,13 @@ test('one session is the same entity as its single public broadcast', async () =
 
         const stranger = await ctx.open();
         assert.equal((await ask(stranger, 'room:join', {
-            code: 'WRONGWRONGWR', token, name: 'Omar', protocolVersion: 3
+            code: 'WRONGWRONGWR', token, name: 'Omar', protocolVersion: 5
         })).error, 'bad-code', 'the typed code is the single gate');
 
         const namesSeen = nextEvent(hostSocket, 'room:participants');
         const watcher = await ctx.open();
         const joined = await ask(watcher, 'room:join', {
-            code, token, password: 'ignored', name: 'Sara', protocolVersion: 3
+            code, token, password: 'ignored', name: 'Sara', protocolVersion: 5
         });
         assert.equal(joined.ok, true, joined.message);
         assert.deepEqual((await namesSeen).map((person) => person.name), ['Host', 'Sara'],
@@ -639,7 +689,7 @@ test('one session is the same entity as its single public broadcast', async () =
         assert.equal((await endedOnWatcher).reason, 'session-ended');
         assert.equal((await endedOnHost).reason, 'session-ended');
         assert.equal((await ask(stranger, 'room:join', {
-            code, token, name: 'Late', protocolVersion: 3
+            code, token, name: 'Late', protocolVersion: 5
         })).error, 'no-room');
     } finally {
         await ctx.close();
@@ -647,7 +697,7 @@ test('one session is the same entity as its single public broadcast', async () =
 });
 
 test('a global public broadcast carries microphone state and audio in both directions', async (t) => {
-    const ctx = await startNodeWith(async () => ({ reachable: false, reason: 'upnp-unavailable' }));
+    const ctx = await startNodeWith(async () => ({ reachable: true, ip: '203.0.113.9', port: 40404 }));
     try {
         const { owner, room } = await ownerWithRoom(ctx, {
             title: 'Global conversation', networkMode: 'global', ownerName: 'Host', durationMinutes: 60
@@ -874,44 +924,6 @@ async function startNodeWithOptions(options) {
     };
 }
 
-test('fallback media (private): encoded chunks go from the sender to this device\'s window only', async () => {
-    const ctx = await startNode();
-    try {
-        const { teacher, session } = await teacherWithSession(ctx);
-        const a = await sharingStudent(ctx, session, 'A');
-        const b = await sharingStudent(ctx, session, 'B');
-        const transport = nextEvent(teacher, 'student:transport');
-        a.student.emit('student:transport', { mode: 'ws' });
-        assert.deepEqual(await transport, { studentId: a.id, mode: 'ws' });
-
-        const chunk = Buffer.alloc(300 * 1024, 1);
-        const got = new Promise((resolve) => teacher.once('media:video', (meta, data) => resolve({ meta, size: data.byteLength })));
-        const bSees = receivesWithin(b.student, 'media:video');
-        a.student.emit('student:media', { type: 'key', ts: 10, codec: 'vp8' }, chunk);
-        const received = await got;
-        assert.deepEqual(received.meta, { studentId: a.id, type: 'key', ts: 10, codec: 'vp8' });
-        assert.equal(received.size, chunk.length);
-        assert.equal(await bSees, false);
-
-        // The window asks for a key frame; only that sender is asked.
-        const keyAsked = nextEvent(a.student, 'media:keyframe');
-        const bAsked = receivesWithin(b.student, 'media:keyframe');
-        teacher.emit('host:keyframe', { studentId: a.id });
-        assert.deepEqual(await keyAsked, { studentId: a.id });
-        assert.equal(await bAsked, false);
-
-        // Malformed or paused media is dropped.
-        const nothing = receivesWithin(teacher, 'media:video');
-        a.student.emit('student:media', { type: 'evil', ts: 1 }, chunk);
-        a.student.emit('student:media', { type: 'key', ts: 'x' }, chunk);
-        a.student.emit('student:pause');
-        a.student.emit('student:media', { type: 'key', ts: 2 }, chunk);
-        assert.equal(await nothing, false);
-    } finally {
-        await ctx.close();
-    }
-});
-
 test('fallback media (public broadcast): picture to WebSocket viewers only, voices routed per viewer', async () => {
     const ctx = await startNode();
     try {
@@ -954,15 +966,46 @@ test('fallback media (public broadcast): picture to WebSocket viewers only, voic
     }
 });
 
-test('the institution\'s own TURN server is handed to joining devices with this device\'s relay', async () => {
+test('the institution\'s own TURN server is handed to viewers with this device\'s relay', async () => {
     const extra = [{ urls: ['turns:turn.university.edu:443?transport=tcp'], username: 'u', credential: 'c' }];
     const ctx = await startNodeWithOptions({ extraIceServers: extra });
     try {
-        const { session } = await teacherWithSession(ctx, { networkMode: 'global' });
+        const { session } = await teacherWithSession(ctx, { networkMode: 'global', broadcastMode: 'single' });
         const token = new URL(session.globalUrl).searchParams.get('t');
         const joiner = await ctx.open();
-        const joined = await ask(joiner, 'student:join', { code: session.code, title: 'x', token, protocolVersion: 4 });
+        const joined = await ask(joiner, 'room:join', { code: session.code, name: 'x', token, protocolVersion: 5 });
         assert.deepEqual(joined.iceServers, extra);
+    } finally {
+        await ctx.close();
+    }
+});
+
+// A broadcast with no fixed limit is bounded by what this device can carry.
+test('a busy device takes nobody new, and says how many it already carries', async () => {
+    let busy = false;
+    const deviceLoad = { start() {}, stop() {}, isOverloaded: () => busy };
+    const ctx = await startNodeWithOptions({ deviceLoad });
+    try {
+        const { session } = await teacherWithSession(ctx, { durationMinutes: 60, maxViewers: 0 });
+        const first = await ctx.open();
+        assert.equal((await ask(first, 'student:join', { code: session.code, token: session.relayToken, title: 'a', protocolVersion: 5 })).ok, true);
+        busy = true;
+        const second = await ctx.open();
+        const refused = await ask(second, 'student:join', { code: session.code, token: session.relayToken, title: 'b', protocolVersion: 5 });
+        assert.equal(refused.error, 'device-busy');
+        assert.equal(refused.limit, 1);
+        // Someone without the right link learns nothing about the device.
+        const guesser = await ctx.open();
+        assert.equal((await ask(guesser, 'student:join', { code: session.code, token: 'WRONGTOKEN23', title: 'c', protocolVersion: 5 })).error, 'bad-token');
+        busy = false;
+        assert.equal((await ask(second, 'student:join', { code: session.code, token: session.relayToken, title: 'b', protocolVersion: 5 })).ok, true);
+
+        const { session: single } = await teacherWithSession(ctx, { durationMinutes: 60, broadcastMode: 'single', publicMaxViewers: 0 });
+        busy = true;
+        const viewerSocket = await ctx.open();
+        const full = await ask(viewerSocket, 'room:join', { code: single.code, token: single.relayToken, name: 'v', protocolVersion: 5 });
+        assert.equal(full.error, 'device-busy');
+        assert.equal(full.limit, 0);
     } finally {
         await ctx.close();
     }
@@ -991,10 +1034,10 @@ test('the presenter is promoted on first share and relay changes need membership
         const second = await ctx.open();
         const outsider = await ctx.open();
         const a = await ask(first, 'student:join', {
-            code: session.code, token: session.relayToken, title: 'first', role: 'broadcaster', protocolVersion: 4
+            code: session.code, token: session.relayToken, title: 'first', role: 'broadcaster', protocolVersion: 5
         });
         const b = await ask(second, 'student:join', {
-            code: session.code, token: session.relayToken, title: 'second', role: 'broadcaster', protocolVersion: 4
+            code: session.code, token: session.relayToken, title: 'second', role: 'broadcaster', protocolVersion: 5
         });
         assert.equal(a.ok, true);
         assert.equal(a.role, 'viewer', 'joining alone never grants the presenter role');
@@ -1032,13 +1075,13 @@ test('joining needs the typed code and the link token, and nothing else', async 
 
         const joiner = await ctx.open();
         assert.equal((await ask(joiner, 'student:join', {
-            code: session.code, password: 'anything', protocolVersion: 4
+            code: session.code, password: 'anything', protocolVersion: 5
         })).error, 'bad-token', 'a password cannot replace the link token');
         assert.equal((await ask(joiner, 'student:join', {
-            code: 'ZZZZZZZZZZZZ', token: session.relayToken, password: 'anything', protocolVersion: 4
+            code: 'ZZZZZZZZZZZZ', token: session.relayToken, password: 'anything', protocolVersion: 5
         })).error, 'bad-code', 'the link token cannot replace the typed code');
         assert.equal((await ask(joiner, 'student:join', {
-            code: session.code, token: session.relayToken, password: 'anything', protocolVersion: 4
+            code: session.code, token: session.relayToken, password: 'anything', protocolVersion: 5
         })).ok, true, 'code and token are the only gates');
     } finally {
         await ctx.close();

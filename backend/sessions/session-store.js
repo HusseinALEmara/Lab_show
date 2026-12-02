@@ -1,8 +1,10 @@
+// The state of one session (one link): its members, who shares, who may be controlled.
 const {
     normalizeCode,
     normalizeTitle,
     normalizeDurationMinutes
 } = require('./session-fields');
+const { createRelayTree } = require('./session-relay-tree');
 
 const CONTROL_RATE_LIMIT = 12;
 const MAX_VIEWERS_DEFAULT = 20;
@@ -12,12 +14,14 @@ const JOIN_ATTEMPT_LIMIT = 5; // max failed joins per minute per socket
 // Pure session state: no sockets, no timers, no Electron. Every decision the
 // signaling layer makes about a session goes through here so it can be tested.
 //
-// A session now represents a broadcast created by a host. One broadcaster can
-// share their screen, and up to MAX_VIEWERS_DEFAULT (20) viewers can watch
-// directly. Viewers beyond that can be offered a relay role (mesh) where they
-// re-stream to other viewers, forming a sub-server tree under the host.
+// A session is a link made by its owner. Its members join with the link and the
+// typed code; each member who shares the screen serves that broadcast from its own
+// device (its feed), and the owner watches it there. maxViewers bounds the members
+// (0: no fixed bound; the device's load decides).
 function createSessionStore({ now = Date.now } = {}) {
     let session = null;
+    // Lazily bound: get() is defined below.
+    const relayTree = createRelayTree({ current: () => session, get: (id) => get(id) });
 
     function get(studentId) {
         return session ? session.students.get(studentId) || null : null;
@@ -77,7 +81,9 @@ function createSessionStore({ now = Date.now } = {}) {
         publicReach = false, maxViewers = MAX_VIEWERS_DEFAULT, broadcastMode = 'many', publicMaxViewers = 0
     }) {
         const duration = normalizeDurationMinutes(durationMinutes);
-        const viewersLimit = Math.min(Math.max(Number(maxViewers) || MAX_VIEWERS_DEFAULT, 1), MAX_VIEWERS_ABSOLUTE);
+        // 0 means no fixed limit: only this device's own load decides (backend/security/device-load.js).
+        const viewersLimit = Number(maxViewers) === 0
+            ? 0 : Math.min(Math.max(Number(maxViewers) || MAX_VIEWERS_DEFAULT, 1), MAX_VIEWERS_ABSOLUTE);
         // 0 means no limit for the single public broadcast; private members still
         // use the bounded direct-viewer count above.
         const publicLimit = Number(publicMaxViewers) === 0 ? 0 : Math.min(Math.max(Number(publicMaxViewers) || 20, 1), 1000);
@@ -125,7 +131,7 @@ function createSessionStore({ now = Date.now } = {}) {
             const directViewers = Array.from(session.students.values()).filter(
                 (s) => s.role === 'viewer' && !s.parentId
             ).length;
-            if (directViewers >= session.maxViewers) {
+            if (session.maxViewers && directViewers >= session.maxViewers) {
                 return { ok: false, reason: 'session-full', maxViewers: session.maxViewers };
             }
         }
@@ -153,6 +159,8 @@ function createSessionStore({ now = Date.now } = {}) {
             controlEnabled: false,
             parentId: null,
             children: new Set(),
+            // The address of this member's own broadcast server (see setFeed).
+            feed: null,
             rateStart: 0,
             rateCount: 0
         };
@@ -185,9 +193,28 @@ function createSessionStore({ now = Date.now } = {}) {
         if (!isSharing) {
             student.isPaused = false;
             student.controlEnabled = false;
+            student.feed = null;
             if (session.selectedStudentId === studentId) session.selectedStudentId = null;
         }
         return true;
+    }
+
+    // A member who shares the screen serves that broadcast from its own device. Its
+    // feed is the link and code of that device's broadcast; only the session's owner
+    // receives it, and connects there to watch.
+    function setFeed(studentId, feed) {
+        const student = get(studentId);
+        if (!student) return false;
+        student.feed = feed && typeof feed.link === 'string' && typeof feed.code === 'string'
+            ? { link: feed.link, code: feed.code } : null;
+        return true;
+    }
+
+    function feeds() {
+        if (!session) return [];
+        return Array.from(session.students.values())
+            .filter((student) => student.feed)
+            .map((student) => ({ studentId: student.id, link: student.feed.link, code: student.feed.code }));
     }
 
     function markPaused(studentId, isPaused) {
@@ -245,81 +272,12 @@ function createSessionStore({ now = Date.now } = {}) {
         return true;
     }
 
-    // Mesh relay: attach a viewer as child of a relay parent.
-    function addRelayChild(parentId, childId) {
-        if (!session) return false;
-        const parent = get(parentId);
-        const child = get(childId);
-        if (!parent || !child || parentId === childId) return false;
-        if (child.parentId) return false; // already attached
-        // The child must not already be an ancestor of the parent, otherwise the
-        // relay graph becomes cyclic and the tree walk would recurse forever.
-        let ancestor = parent;
-        const seen = new Set();
-        while (ancestor && !seen.has(ancestor.id)) {
-            if (ancestor.id === childId) return false;
-            seen.add(ancestor.id);
-            ancestor = ancestor.parentId ? get(ancestor.parentId) : null;
-        }
-        parent.children.add(childId);
-        child.parentId = parentId;
-        child.role = 'relay';
-        return true;
-    }
-
-    function removeRelayChild(parentId, childId) {
-        if (!session) return false;
-        const parent = get(parentId);
-        const child = get(childId);
-        if (!parent || !child) return false;
-        parent.children.delete(childId);
-        if (child.parentId === parentId) child.parentId = null;
-        if (child.role === 'relay' && !child.parentId) child.role = 'viewer';
-        return true;
-    }
-
-    function getRelayTree() {
-        if (!session) return null;
-        const rootId = session.broadcasterId;
-        if (!rootId) return null;
-        const build = (id, visited = new Set()) => {
-            const student = get(id);
-            if (!student || visited.has(id)) return null;
-            visited.add(id);
-            return {
-                id: student.id,
-                role: student.role,
-                isSharing: student.isSharing,
-                children: Array.from(student.children)
-                    .map((childId) => build(childId, visited))
-                    .filter(Boolean)
-            };
-        };
-        return build(rootId);
-    }
-
     function removeBySocket(socketId) {
         const student = findBySocket(socketId);
         if (!student || !session) return null;
 
-        // If this was a relay, reparent its children to the broadcaster (or clear them).
-        if (student.children && student.children.size > 0) {
-            const newParent = session.broadcasterId && session.broadcasterId !== student.id
-                ? session.broadcasterId : null;
-            for (const childId of Array.from(student.children)) {
-                const child = get(childId);
-                if (child) {
-                    child.parentId = newParent;
-                    if (!newParent && child.role === 'relay') child.role = 'viewer';
-                    if (newParent) {
-                        const parent = get(newParent);
-                        if (parent) parent.children.add(childId);
-                        else child.parentId = null;
-                    }
-                }
-            }
-            student.children.clear();
-        }
+        // Its relay children (if any) move to the presenter (see session-relay-tree.js).
+        relayTree.detachAll(student);
 
         session.students.delete(student.id);
         if (session.selectedStudentId === student.id) session.selectedStudentId = null;
@@ -334,13 +292,6 @@ function createSessionStore({ now = Date.now } = {}) {
         ).length;
     }
 
-    function countRelays() {
-        if (!session) return 0;
-        return Array.from(session.students.values()).filter(
-            (s) => s.role === 'relay'
-        ).length;
-    }
-
     return {
         create,
         clear,
@@ -352,18 +303,20 @@ function createSessionStore({ now = Date.now } = {}) {
         findBySocket,
         updateTitle,
         markSharing,
+        setFeed,
+        feeds,
         markPaused,
         setControl,
         select,
         clearSelection,
         canSendKey,
         removeBySocket,
-        addRelayChild,
-        removeRelayChild,
-        getRelayTree,
+        addRelayChild: relayTree.addChild,
+        removeRelayChild: relayTree.removeChild,
+        getRelayTree: relayTree.tree,
         serialize,
         countDirectViewers,
-        countRelays,
+        countRelays: relayTree.countRelays,
         get session() { return session; }
     };
 }

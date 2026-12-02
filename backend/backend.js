@@ -5,9 +5,11 @@
 // it as a plain Node child process. It keeps nothing outside the folders it is given.
 const path = require('node:path');
 const { createLocalHostNode } = require('./server/server');
+const { createDeviceLoad } = require('./security/device-load');
 const { createPortMapper } = require('./reach/upnp');
-const { createTunnel } = require('./reach/tunnel');
+const { createTunnelRace } = require('./reach/tunnel-race');
 const { findHostByCodeOnLan } = require('./discovery/discovery');
+const { listLinksOnLan } = require('./discovery/link-list');
 
 const channel = process.parentPort
     ? { send: (message) => process.parentPort.postMessage(message), on: (fn) => process.parentPort.on('message', (event) => fn(event.data)) }
@@ -41,7 +43,7 @@ async function start(config) {
     function makeTunnel(port, startTimeoutMs) {
         if (tunnel && tunnelPort === port) return tunnel;
         stopTunnel();
-        tunnel = createTunnel({
+        tunnel = createTunnelRace({
             binary: config.cloudflared,
             localPort: port,
             token: config.tunnelToken || '',
@@ -87,6 +89,9 @@ async function start(config) {
         releasePublicEndpoint: (port, protocol) => mapper.unmap(port, protocol),
         // The device's own TLS certificate for the direct path lives with its other data.
         tlsDir: config.workDir ? path.join(config.workDir, 'tls') : null,
+        // Nobody new joins while this device's processor or memory is at the limit (85% by
+        // default, LABSHOW_LOAD_LIMIT in .env): its broadcasts stay smooth for those watching.
+        deviceLoad: createDeviceLoad(),
         // An institution's domain (named tunnel) is the only public address when set.
         preferWebUrl: Boolean(config.tunnelToken && config.publicUrl),
         // No global session or broadcast left: the tunnel is stopped, so an old link no
@@ -130,6 +135,8 @@ channel.on(async (message) => {
             channel.send({ type: 'ready', info: await start(message.config || {}) });
         } else if (message.type === 'find-host') {
             channel.send({ type: 'reply', id: message.id, result: await findHostByCodeOnLan(String(message.code || '')) });
+        } else if (message.type === 'list-links') {
+            channel.send({ type: 'reply', id: message.id, result: await listLinksOnLan() });
         } else if (message.type === 'stop') {
             await stop();
             channel.send({ type: 'stopped' });

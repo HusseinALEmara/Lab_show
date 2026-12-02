@@ -1,0 +1,99 @@
+/* The desktop shell (top bar and one page filling the window) and the public broadcast room page. */
+
+/* ---------- Desktop shell: top bar + one page that fills the window ---------- */
+.app-bar {
+    flex: 0 0 var(--bar-h);
+    height: var(--bar-h);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 clamp(16px, 2vw, 28px);
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--bg-2), var(--bg));
+}
+.brand { display: flex; align-items: center; gap: 11px; margin-inline-end: auto; min-width: 0; }
+.brand div { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.brand strong { font-size: 1rem; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand small { font-size: 0.74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-mark.small { width: 32px; height: 32px; margin: 0; }
+.app-bar .live-status-bar { position: static; transform: none; box-shadow: none; padding: 6px 14px; }
+
+.split {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: clamp(18px, 2.2vw, 34px) clamp(18px, 2.4vw, 40px) clamp(26px, 3vw, 46px);
+}
+.pane {
+    width: 100%;
+    max-width: 1240px;
+    margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(16px, 1.8vw, 26px);
+}
+.pane h2 { margin: 0; font-size: clamp(1.25rem, 0.9vw + 1rem, 1.7rem); letter-spacing: -0.01em; }
+.pane h3 { margin: 0; font-size: 1rem; }
+.share-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-bottom: 8px; }
+.share-row .field-label { margin: 0; }
+.link-text {
+    color: var(--teal-bright); font-size: 0.78rem; word-break: break-all; line-height: 1.5;
+    background: var(--panel-2); border: 1px dashed var(--border); border-radius: 8px; padding: 9px 11px;
+}
+.reach-note { font-size: 0.8rem; line-height: 1.65; padding: 9px 12px; border-radius: 9px; margin: 10px 0 0; }
+.reach-note.ok { background: rgba(116, 136, 58, 0.18); color: var(--olive-bright); }
+.reach-note.warn { background: rgba(251, 191, 36, 0.12); color: var(--warn); }
+[dir="ltr"] .title-display, [dir="ltr"] .role-option { text-align: left; }
+[dir="ltr"] .viewer-title { right: auto; left: 12px; }
+[dir="ltr"] .video-controls { left: auto; right: 12px; }
+
+/* ---------- Public broadcast room ---------- */
+.room-page { overflow: hidden; }
+.room-layout {
+    flex: 1 1 auto; min-height: 0; display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    gap: clamp(16px, 1.6vw, 24px);
+    padding: clamp(16px, 2vw, 28px);
+    overflow: hidden;
+}
+.room-main { min-height: 0; display: flex; flex-direction: column; gap: clamp(12px, 1.2vw, 18px); }
+.room-side { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(12px, 1.2vw, 18px); }
+.room-video {
+    position: relative; width: 100%; flex: 0 0 auto;
+    height: clamp(220px, 46vh, 540px);
+    background: #000; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+}
+.room-video video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.room-waiting { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+.room-video-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.live-pill { background: rgba(220, 38, 38, 0.2); color: #fca5a5; }
+/* Comments own the remaining space and scroll inside it; the picture never shrinks. */
+.comments-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.comment-list {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    display: flex; flex-direction: column; gap: 8px;
+}
+.comment { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 10px; }
+.comment.owner { border-color: var(--olive); }
+.comment-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.76rem; }
+.comment-head small { color: var(--muted); }
+.comment p { margin: 4px 0 0; font-size: 0.84rem; white-space: pre-wrap; word-break: break-word; direction: auto; }
+.comment-form { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.comment-form textarea {
+    resize: none; height: 56px; max-height: 56px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); padding: 8px; font: inherit; font-size: 0.84rem;
+}
+.room-side .card { display: flex; flex-direction: column; gap: 8px; }
+#micBtn.active { background: var(--olive); }
+.participant-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.participant { display: flex; align-items: center; gap: 7px; font-size: 0.82rem; }
+.participant-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: auto; }
+.participant-tag { color: var(--muted); font-size: 0.7rem; }
+.participant button { margin-inline-start: auto; }
+.mic-dot { width: 20px; text-align: center; color: var(--muted); }
+.mic-dot.on { color: var(--olive-bright); }
+
+@media (max-width: 980px) {
+    .room-layout { grid-template-columns: 1fr; overflow-y: auto; }
+    .room-main, .room-side { overflow: visible; }
+}

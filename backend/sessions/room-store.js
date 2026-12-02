@@ -1,3 +1,5 @@
+// The state of one public broadcast ("room"): its code and token, its viewers, their
+// microphones, and the comments, with their limits.
 const crypto = require('node:crypto');
 const {
     normalizeCode,

@@ -1,0 +1,68 @@
+/* The day theme (night is the default), and the settings button and panel. */
+
+/* ---------- Day theme (night is the default palette above) ---------- */
+:root {
+    --card-selected: #0b2c35;
+    --key-bg: #223234;
+    --danger: #8c2020;
+    --warning-bg: #8a6415;
+    --overlay: rgba(8, 13, 14, 0.94);
+    color-scheme: dark;
+}
+:root[data-theme="light"] {
+    --bg: #f3f6f6;
+    --bg-2: #e9eff0;
+    --panel: #ffffff;
+    --panel-2: #f1f5f5;
+    --border: #cbd8d9;
+    --olive: #5f7a22;
+    --olive-bright: #4d6614;
+    --teal: #0e7490;
+    --teal-bright: #0b6a85;
+    --text: #102022;
+    --muted: #586b6c;
+    --err: #b91c1c;
+    --warn: #a35a00;
+    --card-selected: #dff1f5;
+    --key-bg: #e2eaeb;
+    --danger: #b42318;
+    --warning-bg: #a5670c;
+    --overlay: rgba(255, 255, 255, 0.96);
+    color-scheme: light;
+}
+.btn-danger, .stop-btn { background: var(--danger); }
+.btn-warning { background: var(--warning-bg); }
+.student-card.selected { background: var(--card-selected); }
+.direction-pad button, .remote-key-grid button { background: var(--key-bg); }
+.live-status-bar { background: var(--overlay); }
+
+/* ---------- Settings: a toolbar button in the top bar, its panel drops below ---------- */
+.settings-fab {
+    flex: 0 0 auto; width: var(--btn-height); height: var(--btn-height);
+    display: grid; place-items: center;
+    border-radius: 10px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text); cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.settings-fab:hover { border-color: var(--teal-bright); color: var(--teal-bright); background: var(--panel-2); }
+.settings-fab svg { width: 52%; height: 52%; }
+/* Fallback for a window without a top bar: keep it reachable in a corner. */
+body > .settings-fab {
+    position: fixed; z-index: 200;
+    inset-block-end: 18px; inset-inline-start: 18px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.settings-panel {
+    position: fixed; z-index: 201;
+    top: calc(var(--bar-h) + 8px);
+    inset-inline-end: clamp(16px, 2vw, 28px);
+    width: min(330px, calc(100vw - 32px));
+    max-height: calc(100vh - var(--bar-h) - 24px);
+    overflow-y: auto;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+.settings-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.settings-head h3 { margin: 0; font-size: 0.95rem; }
+.settings-segmented { grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
+.settings-toggle { display: flex; align-items: center; gap: 9px; margin-top: 14px; font-size: 0.82rem; cursor: pointer; }
+.settings-toggle input { width: 18px; height: 18px; accent-color: var(--teal); }

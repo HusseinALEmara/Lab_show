@@ -1,0 +1,113 @@
+// What a viewer of this device's public broadcast may do: join with the link and the typed
+// code, leave, comment, choose the WebSocket path, ask for a key frame, talk, and exchange
+// WebRTC signaling with the streaming window (never with another viewer).
+const { on, fail, safeCallback, isMediaChunk } = require('../socket-helpers');
+const { OWNER_ID } = require('../../sessions/room-store');
+const { PROTOCOL_VERSION, isCompatible } = require('../../../shared/protocol');
+const { normalizeCode } = require('../../sessions/session-fields');
+const { secretsMatch } = require('../../common/net-utils');
+
+function registerRoomViewerHandlers(node, socket, { guard, relay, allowTraffic }) {
+    const { io, store, rooms } = node;
+
+    on(socket, 'room:join', ({ code, token, name, protocolVersion } = {}, callback) => {
+        const attempt = guard.guardedJoin(socket, callback, () => {
+            if (!isCompatible(protocolVersion, PROTOCOL_VERSION)) return { ok: false, error: 'incompatible' };
+            // A busy device takes nobody new; the refused person learns how many it carries.
+            // (Told only to someone holding the right code and link, so it reveals nothing to guessers.)
+            const room = rooms.room;
+            const holdsLink = Boolean(room && normalizeCode(code) === room.code && secretsMatch(room.token, token));
+            if (holdsLink && !rooms.viewerBySocket(socket.id) && guard.isBusy()) {
+                return { ok: false, error: 'device-busy', limit: rooms.viewers().length };
+            }
+            const joined = rooms.join({ code, token, name, socketId: socket.id });
+            return joined.ok ? { ok: true, result: joined } : { ok: false, error: joined.error };
+        });
+        if (!attempt || attempt.ok === undefined) return;
+        if (!attempt.ok) return guard.refuse(callback, attempt);
+        const result = attempt.result;
+        socket.join('room');
+        const room = rooms.serialize();
+        safeCallback(callback, {
+            ok: true,
+            viewerId: result.viewer.id,
+            room: {
+                code: room.code,
+                title: room.title,
+                networkMode: room.networkMode,
+                participants: room.participants,
+                comments: room.comments
+            },
+            iceServers: room.networkMode === 'global' ? relay.iceFor(node.roomRelay) : []
+        });
+        if (node.roomOwnerSocketId) {
+            io.to(node.roomOwnerSocketId).emit('room:viewer-joined', { viewerId: result.viewer.id, name: result.viewer.name });
+        }
+        node.emitParticipants();
+    });
+
+    on(socket, 'room:leave', () => {
+        const viewer = rooms.leaveBySocket(socket.id);
+        if (!viewer) return;
+        socket.leave('room');
+        if (node.roomOwnerSocketId) io.to(node.roomOwnerSocketId).emit('room:viewer-left', { viewerId: viewer.id });
+        node.emitParticipants();
+    });
+
+    on(socket, 'room:comment', ({ text } = {}, callback) => {
+        const senderId = node.isRoomOwner(socket) ? OWNER_ID : (rooms.viewerBySocket(socket.id) || {}).id;
+        if (!senderId) return fail(callback, 'not-in-room');
+        const result = rooms.addComment(senderId, text);
+        if (!result.ok) return fail(callback, result.error);
+        node.emitRoom('room:comment', result.comment);
+        safeCallback(callback, { ok: true, comment: result.comment });
+    });
+
+    // A viewer with no direct WebRTC path receives the encoded picture and its voice mix
+    // over this WebSocket, and sends its microphone the same way.
+    on(socket, 'room:transport', ({ mode } = {}) => {
+        const viewer = rooms.viewerBySocket(socket.id);
+        if (!viewer) return;
+        viewer.transport = mode === 'ws' ? 'ws' : 'rtc';
+        if (viewer.transport === 'ws') socket.join('room-ws');
+        else socket.leave('room-ws');
+        if (node.roomOwnerSocketId) io.to(node.roomOwnerSocketId).emit('room:viewer-transport', { viewerId: viewer.id, mode: viewer.transport });
+    });
+
+    on(socket, 'room:keyframe', () => {
+        if (!allowTraffic(socket.id, 0, 1)) return;
+        const viewer = rooms.viewerBySocket(socket.id);
+        if (viewer && node.roomOwnerSocketId) {
+            io.to(node.roomOwnerSocketId).emit('room:keyframe-request', { viewerId: viewer.id });
+        } else if (socket.id === node.hostSocketId && rooms.room && store.session && store.session.code === rooms.room.code) {
+            if (node.roomOwnerSocketId) io.to(node.roomOwnerSocketId).emit('room:keyframe-request', { viewerId: OWNER_ID });
+        }
+    });
+
+    on(socket, 'room:audio', (meta, data) => {
+        const viewer = rooms.viewerBySocket(socket.id);
+        if (!viewer || !node.roomOwnerSocketId || !isMediaChunk(meta, data) || !allowTraffic(socket.id, data.byteLength, 0, 'audio')) return;
+        io.to(node.roomOwnerSocketId).emit('room:audio', { from: viewer.id, ts: meta.ts, sr: meta.sr, ch: meta.ch }, data);
+    });
+
+    on(socket, 'room:mic', ({ on: micOn } = {}) => {
+        const senderId = node.isRoomOwner(socket) ? OWNER_ID : (rooms.viewerBySocket(socket.id) || {}).id;
+        if (!senderId || !rooms.setMic(senderId, micOn)) return;
+        node.emitParticipants();
+    });
+
+    // WebRTC signaling: the owner talks to one viewer at a time; a viewer only to the owner.
+    on(socket, 'room:signal', ({ to, data } = {}) => {
+        if (!allowTraffic(socket.id, 0, 1)) return;
+        try { if (JSON.stringify(data || {}).length > 4096) return; } catch { return; }
+        if (node.isRoomOwner(socket)) {
+            const viewer = rooms.get(to);
+            if (viewer) io.to(viewer.socketId).emit('room:signal', { from: OWNER_ID, data });
+            return;
+        }
+        const viewer = rooms.viewerBySocket(socket.id);
+        if (viewer && node.roomOwnerSocketId) io.to(node.roomOwnerSocketId).emit('room:signal', { from: viewer.id, data });
+    });
+}
+
+module.exports = { registerRoomViewerHandlers };

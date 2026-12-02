@@ -1,4 +1,4 @@
-// قرارات الجودة تُحسب من متوسط 3 ثوانٍ، وتُغيَّر تدريجياً لتجنب التقطيع.
+// Adaptive quality: decisions come from a 3-second average and change step by step, so the picture never stutters.
 const WINDOW_MS = 3000;
 const MIN_BITRATE = 400000;
 const MAX_BITRATE = 6000000;

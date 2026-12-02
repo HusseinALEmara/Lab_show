@@ -27,12 +27,18 @@ function startBackendProcess(config) {
     return { child, next };
 }
 
+// Starting reads a few thousand small module files and, the first time, makes the TLS key:
+// up to about 12 s measured on a busy Windows laptop (2026-12-02), so the wait for "ready"
+// is generous. Every started process is killed even when a wait fails, so a slow start can
+// fail the test but never leave it hanging.
+const READY_MS = 45000;
+
 test('back end runs in its own process: the windows reach it only through its port and the secret', async () => {
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'labshow-work-'));
     const secret = 'a'.repeat(64);
     const { child, next } = startBackendProcess({ secret, tunnelOff: true, workDir: work });
     try {
-        const ready = await next((m) => m.type === 'ready');
+        const ready = await next((m) => m.type === 'ready', READY_MS);
         assert.ok(ready.info.port > 0);
         assert.notEqual(child.pid, process.pid, 'a separate process');
         assert.equal(ready.info.hostSecret, undefined, 'the secret is not echoed back');
@@ -65,18 +71,20 @@ test('restarting the back end on the same port and secret lets the windows recon
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'labshow-work-'));
     const secret = 'c'.repeat(64);
     const first = startBackendProcess({ secret, tunnelOff: true, workDir: work });
-    const { info } = await first.next((m) => m.type === 'ready');
-    first.child.kill('SIGKILL'); // a crash
-    await new Promise((resolve) => first.child.once('exit', resolve));
-    const second = startBackendProcess({ secret, port: info.port, tunnelOff: true, workDir: work });
+    let second = null;
     try {
-        const again = await second.next((m) => m.type === 'ready');
+        const { info } = await first.next((m) => m.type === 'ready', READY_MS);
+        first.child.kill('SIGKILL'); // a crash
+        await new Promise((resolve) => first.child.once('exit', resolve));
+        second = startBackendProcess({ secret, port: info.port, tunnelOff: true, workDir: work });
+        const again = await second.next((m) => m.type === 'ready', READY_MS);
         assert.equal(again.info.port, info.port);
         const window = await connect(info.port);
         assert.equal((await ask(window, 'host:register', { secret })).ok, true);
         window.disconnect();
     } finally {
-        second.child.kill();
+        if (first.child.exitCode === null) first.child.kill();
+        if (second) second.child.kill();
         fs.rmSync(work, { recursive: true, force: true });
     }
 });

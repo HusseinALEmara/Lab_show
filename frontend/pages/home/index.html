@@ -1,13 +1,21 @@
 <!DOCTYPE html>
+<!-- The main screen: three pages in one window (create or join a link, my broadcast, the live
+     broadcasts). Its look is in ../../styles, its behaviour in the folders beside this file. -->
 <html lang="ar" dir="rtl">
 
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http: https: ws: wss:" />
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http: https: ws: wss:" />
     <title>Lab show</title>
-    <link rel="stylesheet" href="../../styles/styles.css" />
+    <link rel="stylesheet" href="../../styles/1-base.css" />
+    <link rel="stylesheet" href="../../styles/2-screens.css" />
+    <link rel="stylesheet" href="../../styles/3-controls.css" />
+    <link rel="stylesheet" href="../../styles/4-shell-and-room.css" />
+    <link rel="stylesheet" href="../../styles/5-day-theme-and-settings.css" />
+    <link rel="stylesheet" href="../../styles/6-home-pages.css" />
+    <link rel="stylesheet" href="../../styles/7-live-page.css" />
 </head>
 
 <body>
@@ -134,6 +142,17 @@
             <div class="card action-card" id="joinCard" role="tabpanel" aria-labelledby="tabJoin" hidden>
                 <p class="hint" data-i18n="mesh.joinHint"></p>
 
+                <!-- Links made on this local network: copy one instead of typing it -->
+                <div class="local-links" id="localLinksBox">
+                    <div class="link-header">
+                        <span class="field-label" data-i18n="join.localLinks"></span>
+                        <button class="btn-ghost small" id="btnRefreshLocalLinks" type="button"
+                            data-i18n="join.refreshLocal"></button>
+                    </div>
+                    <p class="hint" id="localLinksEmpty" data-i18n="join.localSearching"></p>
+                    <ul class="local-link-list" id="localLinksList"></ul>
+                </div>
+
                 <div class="field">
                     <label class="field-label" for="meshJoinLink" data-i18n="join.link"></label>
                     <input id="meshJoinLink" class="title-input ltr" type="text" autocomplete="off"
@@ -211,7 +230,7 @@
                                     <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
                                 </svg>
                                 <svg id="compressIcon" width="17" height="17" viewBox="0 0 24 24" fill="none"
-                                    stroke="currentColor" stroke-width="2.2" style="display:none">
+                                    stroke="currentColor" stroke-width="2.2" class="icon-hidden">
                                     <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
                                 </svg>
                             </button>
@@ -311,17 +330,42 @@
     <button class="floating-mic" id="btnFloatingMic" type="button" hidden aria-pressed="false"
         data-i18n-title="room.micOn">🎙</button>
 
+    <!-- Shared by every page: the network library, the link format, the languages, the media paths -->
     <script src="../../../node_modules/socket.io-client/dist/socket.io.min.js"></script>
     <script src="../../media/adaptive-quality.js"></script>
     <script src="../../../shared/protocol.js"></script>
     <script src="../../../shared/links.js"></script>
+    <script src="../../language/arabic.js"></script>
+    <script src="../../language/english.js"></script>
     <script src="../../language/i18n.js"></script>
     <script src="../../components/screen-adapter.js"></script>
     <script src="../../components/settings.js"></script>
     <script src="../../components/capture-indicator.js"></script>
     <script src="../../media/ws-media.js"></script>
-    <script src="room-inline.js"></script>
-    <script src="app.js"></script>
+    <!-- A broadcast: the side that streams its screen, and the side that watches -->
+    <script src="../../components/broadcast/broadcast-shared.js"></script>
+    <script src="../../components/broadcast/broadcast-owner.js"></script>
+    <script src="../../components/broadcast/broadcast-viewer.js"></script>
+    <script src="../../components/broadcast/public-broadcast.js"></script>
+    <!-- This screen, one folder per page -->
+    <script src="main-screen/home-context.js"></script>
+    <script src="main-screen/navigation.js"></script>
+    <script src="create-link/create-form.js"></script>
+    <script src="create-link/create-progress.js"></script>
+    <script src="create-link/create-link.js"></script>
+    <script src="join-link/join-link.js"></script>
+    <script src="join-link/join-session.js"></script>
+    <script src="join-link/local-links.js"></script>
+    <script src="broadcast-page/broadcast-page.js"></script>
+    <script src="broadcast-page/session-events.js"></script>
+    <script src="broadcast-page/my-broadcast.js"></script>
+    <script src="broadcast-page/incoming-broadcasts.js"></script>
+    <script src="live-broadcasts/live-list.js"></script>
+    <script src="live-broadcasts/live-comments.js"></script>
+    <script src="live-broadcasts/single-broadcast.js"></script>
+    <script src="session-tools/microphone.js"></script>
+    <script src="session-tools/presentation.js"></script>
+    <script src="main-screen/boot.js"></script>
 </body>
 
 </html>

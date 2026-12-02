@@ -1,5 +1,8 @@
+// The free Cloudflare quick tunnel (or an institution's named tunnel): starts cloudflared,
+// reads the https address it gives, checks that it answers, and stops it again.
 const { spawn } = require('node:child_process');
 const dns = require('node:dns');
+const https = require('node:https');
 
 // A public https address for this device, without opening any port: cloudflared makes an
 // OUTBOUND connection to Cloudflare (port 443, allowed by almost every organization's
@@ -50,6 +53,58 @@ async function waitForDns(hostname, {
     return false;
 }
 
+// Is the new tunnel name answering, asked WITHOUT a DNS question for that name? Any
+// question about the name asked in the first seconds after cloudflared registers is
+// answered "not there", and that answer is remembered for about a minute - by DNS
+// resolvers ("no such name") and by Cloudflare's own edge (status 530). Measured on
+// 2026-12-02: asking at once made links take 60-73 s; waiting 5 s first, then asking the
+// edge directly (its address comes from the stable name trycloudflare.com; the new name
+// goes in the TLS server name and the Host header), gave links in 11-14 s. Only when the
+// edge cannot be reached this way does the DNS check run instead.
+function edgeStatus(edgeIp, hostname, request = https.request) {
+    return new Promise((resolve) => {
+        const req = request({
+            host: edgeIp, servername: hostname, headers: { Host: hostname }, path: '/health', timeout: 4000
+        }, (res) => { res.resume(); resolve(res.statusCode); });
+        req.on('timeout', () => { req.destroy(); resolve('timeout'); });
+        req.on('error', (error) => resolve(error.code || 'error'));
+        req.end();
+    });
+}
+
+async function waitForTunnel(hostname, {
+    timeoutMs = 60000,
+    lookup = dns.promises.lookup,
+    status = edgeStatus,
+    dnsFallback = waitForDns,
+    settleMs = 5000,
+    graceMs = 2000
+} = {}) {
+    const until = Date.now() + timeoutMs;
+    // Nothing is asked about the new name until Cloudflare has had time to publish it.
+    await new Promise((resolve) => setTimeout(resolve, Math.min(settleMs, timeoutMs)));
+    let edge = null;
+    try {
+        edge = (await lookup('trycloudflare.com', { family: 4 })).address;
+    } catch (error) { /* the stable name is not reachable here: use DNS */ }
+    if (edge) {
+        let failures = 0;
+        while (Date.now() < until) {
+            const answer = await status(edge, hostname);
+            if (answer === 200) {
+                // Cloudflare routes the name; give its DNS a moment before anyone asks.
+                await new Promise((resolve) => setTimeout(resolve, graceMs));
+                return true;
+            }
+            // 530 means "known edge, tunnel not routed yet"; anything else means this path fails.
+            if (answer !== 530 && ++failures >= 3) break;
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+        if (Date.now() >= until) return false;
+    }
+    return dnsFallback(hostname, { timeoutMs: Math.max(1, until - Date.now()) });
+}
+
 function createTunnel({
     binary,
     localPort,
@@ -58,7 +113,7 @@ function createTunnel({
     startTimeoutMs = 45000,
     cwd = undefined,
     spawnFn = spawn,
-    dnsCheck = waitForDns
+    dnsCheck = waitForTunnel
 }) {
     const named = Boolean(token && publicUrl);
     let child = null;
@@ -71,7 +126,10 @@ function createTunnel({
         // read argv. cloudflared accepts TUNNEL_TOKEN from the environment.
         return named
             ? ['tunnel', '--no-autoupdate', 'run']
-            : ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${localPort}`];
+            // HTTP/2 over TCP 443: measured on 2026-12-02, the default QUIC (UDP) connection
+            // dropped and never came back on a flaky network, while HTTP/2 registered every time;
+            // it is also what passes firewalls that block UDP.
+            : ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', `http://127.0.0.1:${localPort}`];
     }
 
     function start() {
@@ -116,7 +174,7 @@ function createTunnel({
                 let ok = false;
                 try {
                     ok = await dnsCheck(new URL(quickUrl).hostname, {
-                        timeoutMs: Math.max(1, Math.min(40000, remaining))
+                        timeoutMs: Math.max(1, Math.min(60000, remaining))
                     });
                 } catch (error) {
                     dnsFailure = error;
@@ -197,4 +255,4 @@ function parseEnv(text) {
     return values;
 }
 
-module.exports = { createTunnel, parseEnv, waitForDns, QUICK_URL };
+module.exports = { createTunnel, parseEnv, waitForDns, waitForTunnel, edgeStatus, QUICK_URL };

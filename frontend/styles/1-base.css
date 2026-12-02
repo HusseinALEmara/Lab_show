@@ -1,0 +1,147 @@
+/* Colours (night palette), page basics, and the progress strip under "create". */
+
+:root {
+    /* The app colours: black, olive green, dark sky blue */
+    --bg: #050707;
+    --bg-2: #080d0e;
+    --panel: #0d1415;
+    --panel-2: #0a0f10;
+    --border: #1f3436;
+    --olive: #74883a;
+    --olive-bright: #9db24d;
+    --teal: #0e7490;
+    --teal-bright: #22aec4;
+    --text: #eef3f2;
+    --muted: #90a3a3;
+    --err: #f87171;
+    --warn: #fbbf24;
+    --radius: 14px;
+    --gap: clamp(10px, 1.4vw, 18px);
+    --pad: clamp(12px, 1.6vw, 20px);
+    --btn-font: clamp(0.78rem, 0.9vw, 0.86rem);
+    --btn-height: clamp(34px, 3.3vh, 40px);
+    /* Height of the top bar; every page sizes itself against it. */
+    --bar-h: 56px;
+}
+
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, "Segoe UI", Tahoma, sans-serif;
+    font-size: 15px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+button, input, select { font-family: inherit; touch-action: manipulation; }
+button { user-select: none; }
+
+/* ---------- General ---------- */
+.card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: var(--pad);
+}
+
+.btn-primary, .btn-secondary, .btn-danger, .btn-warning, .btn-ghost {
+    min-height: var(--btn-height);
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    font-size: var(--btn-font);
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter 0.15s, opacity 0.15s;
+}
+.btn-primary { background: var(--olive); color: #fff; }
+.btn-secondary { background: var(--teal); color: #fff; }
+.btn-danger { background: #8c2020; color: #fff; }
+.btn-warning { background: #8a6415; color: #fff; }
+.btn-ghost { background: transparent; color: var(--muted); border-color: var(--border); }
+.btn-primary:hover, .btn-secondary:hover, .btn-danger:hover,
+.btn-warning:hover, .btn-ghost:hover { filter: brightness(1.14); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.full { width: 100%; }
+button.small { min-height: 30px; padding: 4px 10px; font-size: 0.74rem; }
+
+.field-label {
+    display: block; font-size: 0.76rem; color: var(--muted); margin: 12px 0 5px;
+}
+.title-input, .code-input, select {
+    width: 100%; min-height: 44px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text);
+    padding: 10px 12px; font-size: 0.9rem; outline: none;
+}
+.title-input:focus, .code-input:focus, select:focus {
+    border-color: var(--teal-bright);
+    outline: 2px solid rgba(34, 174, 196, 0.35);
+    outline-offset: 1px;
+}
+.code-input {
+    font-size: clamp(1.1rem, 2vw, 1.4rem); letter-spacing: 3px;
+    text-align: center; direction: ltr; padding: 8px;
+}
+.ltr { direction: ltr; text-align: left; }
+
+.status-text {
+    margin-top: 10px; min-height: 17px; font-size: 0.76rem;
+    text-align: center; color: var(--muted);
+}
+.status-text.ok { color: var(--olive-bright); }
+.status-text.err { color: var(--err); }
+
+/* A thin, bounded progress strip directly under Create; global link creation
+   can wait on a tunnel, so it names the stage and the remaining expectation. */
+.create-progress {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+    width: min(100%, 360px);
+    min-height: 20px;
+    margin-top: 6px;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--panel-2);
+    color: var(--muted);
+    font-size: 0.68rem;
+    line-height: 1;
+}
+.create-progress[hidden] { display: none; }
+.create-progress.delayed { border-color: var(--err); color: var(--err); }
+.create-progress-stage { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.create-progress-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.create-progress-stop {
+    border: 0; padding: 2px 6px; border-radius: 999px; cursor: pointer;
+    background: transparent; color: var(--err); font-size: 0.7rem; line-height: 1;
+}
+.create-progress-stop:hover { background: var(--err); color: #fff; }
+
+.hint { font-size: 0.73rem; color: var(--muted); line-height: 1.6; margin: 8px 0; }
+
+.card-heading { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; }
+.card-heading h3 { font-size: 0.92rem; margin: 0; font-weight: 800; }
+.step-number {
+    width: 24px; height: 24px; flex: 0 0 24px; display: grid; place-items: center;
+    border-radius: 50%; background: var(--teal); color: #fff;
+    font-size: 0.72rem; font-weight: 800;
+}
+.pill {
+    display: inline-block; padding: 3px 9px; border-radius: 999px;
+    background: rgba(34, 174, 196, 0.14); color: var(--teal-bright);
+    font-size: 0.7rem; font-weight: 800;
+}
+.pill:empty { display: none; }
+.icon-btn {
+    width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center;
+    border-radius: 9px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text); font-size: 1.1rem; cursor: pointer;
+}
+.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.split-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }

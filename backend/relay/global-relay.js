@@ -1,3 +1,5 @@
+// An optional match-making relay for global codes (npm run relay): it only tells a device
+// where a code's owner is; no picture passes through it. Current links do not need it.
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { Server } = require('socket.io');
@@ -30,7 +32,7 @@ function isRateLimited(store, key) {
     return entry.count > MAX_ATTEMPTS_PER_MINUTE;
 }
 
-// خادم مطابقة خفيف: ينقل رسائل العثور على الجلسة فقط، ولا يستقبل أو يمرر أي بث.
+// A light match-making server: it only passes the "where is this session" messages and never receives or passes on any broadcast.
 function createGlobalRelay({ port = DEFAULT_RELAY_PORT } = {}) {
     const httpServer = http.createServer((request, response) => {
         if (request.url === '/health') {

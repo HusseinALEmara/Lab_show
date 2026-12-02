@@ -1,3 +1,4 @@
+// Small helpers for the tests: connect a client, ask and wait for the answer, wait for an event.
 const { io } = require('socket.io-client');
 
 // Connects a Socket.IO client and resolves once the connection is open.

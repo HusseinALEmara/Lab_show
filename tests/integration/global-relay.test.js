@@ -1,3 +1,4 @@
+// Tests of the optional match-making relay for global codes.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createGlobalRelay } = require('../../backend/relay/global-relay');

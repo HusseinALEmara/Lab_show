@@ -1,3 +1,5 @@
+// Shows the pages in an ordinary browser for a quick look at the design (npm run preview);
+// the actions need the desktop app.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');

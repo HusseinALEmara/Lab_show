@@ -1,3 +1,5 @@
+// Choosing the app's own data folder ("data" next to the installed program) and its
+// sub-folders, and carrying settings over from the folder older versions used.
 const fs = require('node:fs');
 const path = require('node:path');
 

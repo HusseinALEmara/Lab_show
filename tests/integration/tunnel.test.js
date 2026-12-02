@@ -1,7 +1,8 @@
+// Tests of the tunnel and of the back end that starts it only for a global link.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const { createTunnel, parseEnv, waitForDns } = require('../../backend/reach/tunnel');
+const { createTunnel, parseEnv, waitForDns, waitForTunnel } = require('../../backend/reach/tunnel');
 
 // A stand-in for the cloudflared program: prints what the real one prints.
 function fakeSpawn(lines, { exitAfterMs = null } = {}) {
@@ -20,6 +21,23 @@ function fakeSpawn(lines, { exitAfterMs = null } = {}) {
     return { spawnFn, calls };
 }
 
+
+// Every file of a folder (recursively), read as one text for source checks.
+function readTree(...parts) {
+    const fsx = require('node:fs');
+    const pathx = require('node:path');
+    const out = [];
+    const walk = (dir) => {
+        for (const entry of fsx.readdirSync(dir, { withFileTypes: true })) {
+            const full = pathx.join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (entry.name.endsWith('.js')) out.push(full);
+        }
+    };
+    walk(pathx.join(__dirname, '..', '..', ...parts));
+    return out.sort().map((file) => fsx.readFileSync(file, 'utf8')).join(String.fromCharCode(10));
+}
+
 test('quick tunnel: starts cloudflared towards the local port and reads its public address', async () => {
     const fake = fakeSpawn([
         'INF Requesting new quick Tunnel on trycloudflare.com...',
@@ -33,7 +51,7 @@ test('quick tunnel: starts cloudflared towards the local port and reads its publ
     });
     assert.equal(await tunnel.start(), 'https://silver-lake-moon.trycloudflare.com');
     assert.deepEqual(checked, ['silver-lake-moon.trycloudflare.com'], 'handed out only after its name resolves');
-    assert.deepEqual(fake.calls[0].args, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:47800']);
+    assert.deepEqual(fake.calls[0].args, ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', 'http://127.0.0.1:47800']);
     assert.equal(await tunnel.start(), 'https://silver-lake-moon.trycloudflare.com', 'started once, then reused');
     assert.equal(fake.calls.length, 1);
     tunnel.stop();
@@ -158,7 +176,80 @@ test('the example settings file documents every setting the app reads', () => {
     const fs = require('node:fs');
     const path = require('node:path');
     const example = parseEnv(fs.readFileSync(path.join(__dirname, '..', '..', '.env.example'), 'utf8'));
-    const main = fs.readFileSync(path.join(__dirname, '..', '..', 'desktop', 'main.js'), 'utf8');
+    // The desktop app and the back end both read settings from .env.
+    const main = readTree('desktop') + readTree('backend');
     const used = new Set(Array.from(main.matchAll(/process\.env\.(LABSHOW_[A-Z_]+)/g), (m) => m[1]));
     for (const key of used) assert.ok(key in example, `${key} missing from .env.example`);
+});
+
+// Readiness is asked of Cloudflare's edge, never of DNS for the new name (which would make
+// resolvers remember "no such name" for about a minute).
+test('a new tunnel is ready when the edge routes its name, with no DNS question for it', async () => {
+    const asked = [];
+    let answers = [530, 530, 200];
+    const ok = await waitForTunnel('fresh.trycloudflare.com', {
+        timeoutMs: 10000,
+        settleMs: 0,
+        graceMs: 0,
+        lookup: async (name) => { asked.push(name); return { address: '104.16.0.1' }; },
+        status: async (ip, host) => { asked.push(`${ip} ${host}`); return answers.shift(); },
+        dnsFallback: async () => { throw new Error('DNS must not be asked'); }
+    });
+    assert.equal(ok, true);
+    assert.deepEqual(asked, ['trycloudflare.com', '104.16.0.1 fresh.trycloudflare.com',
+        '104.16.0.1 fresh.trycloudflare.com', '104.16.0.1 fresh.trycloudflare.com']);
+
+    // The edge cannot be reached this way: the DNS check is the fallback.
+    let fellBack = false;
+    const viaDns = await waitForTunnel('fresh.trycloudflare.com', {
+        timeoutMs: 10000,
+        settleMs: 0,
+        lookup: async () => { throw new Error('ENOTFOUND'); },
+        dnsFallback: async () => { fellBack = true; return true; }
+    });
+    assert.equal(viaDns, true);
+    assert.equal(fellBack, true);
+    answers = ['ECONNREFUSED', 'ECONNREFUSED', 'ECONNREFUSED'];
+    let fellBackAgain = false;
+    await waitForTunnel('fresh.trycloudflare.com', {
+        timeoutMs: 10000,
+        settleMs: 0,
+        lookup: async () => ({ address: '104.16.0.1' }),
+        status: async () => answers.shift() || 'ECONNREFUSED',
+        dnsFallback: async () => { fellBackAgain = true; return false; }
+    });
+    assert.equal(fellBackAgain, true, 'a blocked edge falls back to DNS');
+});
+
+// A slow quick tunnel gets a second one beside it; the first ready wins, the other stops.
+test('a slow tunnel races a fresh one, and the loser is stopped', async () => {
+    const { createTunnelRace } = require('../../backend/reach/tunnel-race');
+    const made = [];
+    const fake = (delayMs, url) => {
+        const tunnel = { stopped: false, url: null,
+            start: () => new Promise((resolve) => setTimeout(() => { tunnel.url = url; resolve(url); }, delayMs)),
+            stop() { tunnel.stopped = true; tunnel.url = null; } };
+        made.push(tunnel);
+        return tunnel;
+    };
+    const plan = [[300, 'https://slow.trycloudflare.com'], [20, 'https://fresh.trycloudflare.com']];
+    const race = createTunnelRace({ localPort: 1 }, { raceAfterMs: 50, create: () => fake(...plan.shift()) });
+    assert.equal(await race.start(), 'https://fresh.trycloudflare.com');
+    assert.equal(race.url, 'https://fresh.trycloudflare.com');
+    assert.equal(made[0].stopped, true, 'the slow one is stopped');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    assert.equal(made[0].stopped, true, 'and stays stopped when it finishes late');
+    race.stop();
+    assert.equal(made[1].stopped, true);
+
+    // A quick first tunnel never starts a second one.
+    const quick = createTunnelRace({ localPort: 1 }, { raceAfterMs: 1000, create: () => fake(10, 'https://quick.trycloudflare.com') });
+    const count = made.length;
+    assert.equal(await quick.start(), 'https://quick.trycloudflare.com');
+    assert.equal(made.length, count + 1);
+
+    // An institution's named tunnel is not raced.
+    let created = 0;
+    createTunnelRace({ token: 't', publicUrl: 'https://live.example.edu' }, { create: () => { created += 1; return {}; } });
+    assert.equal(created, 1);
 });

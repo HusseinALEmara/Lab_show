@@ -1,3 +1,4 @@
+// Tests of the link format and of the interface languages (same keys in Arabic and English).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -10,6 +11,24 @@ const { generateSessionCode } = require('../../backend/sessions/session-fields')
 const ROOT = path.join(__dirname, '..', '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
+
+// Every script of the main screen (one folder per page) and its broadcast components.
+function homeScriptFiles() {
+    const fsx = require('node:fs');
+    const pathx = require('node:path');
+    const root = pathx.join(__dirname, '..', '..');
+    const out = [];
+    const walk = (dir) => {
+        for (const entry of fsx.readdirSync(pathx.join(root, dir), { withFileTypes: true })) {
+            const rel = `${dir}/${entry.name}`;
+            if (entry.isDirectory()) walk(rel);
+            else if (entry.name.endsWith('.js')) out.push(rel);
+        }
+    };
+    walk('frontend/pages/home');
+    walk('frontend/components/broadcast');
+    return out;
+}
 test('links: what a device builds, another device parses back exactly', () => {
     const code = generateSessionCode();
     const token = generateSessionCode(12);
@@ -124,7 +143,9 @@ function loadI18n() {
         document: { documentElement: { setAttribute() {} }, querySelectorAll: () => [] },
         JSON
     };
-    vm.runInNewContext(read('frontend/language/i18n.js'), context);
+    // The two dictionaries load first, then the engine, exactly as in the pages.
+    vm.createContext(context);
+    for (const file of ['arabic.js', 'english.js', 'i18n.js']) vm.runInContext(read(`frontend/language/${file}`), context);
     return context.window.LabShowI18n;
 }
 
@@ -147,7 +168,7 @@ test('i18n: every key used by the pages and scripts exists', () => {
         for (const [, key] of read(file).matchAll(/data-i18n(?:-placeholder|-title)?="([^"]+)"/g)) used.add(key);
     }
     const keyLiteral = /'((?:send|control|recv|reach|card|keys|key|video|pub|join|room|err|net|dur|lang|app|settings|theme|mesh)\.[\w.-]+)'/g;
-    for (const file of ['frontend/pages/home/app.js', 'frontend/pages/home/room-inline.js', 'frontend/pages/room/room.js', 'frontend/components/settings.js']) {
+    for (const file of [...homeScriptFiles(), 'frontend/pages/room/room.js', 'frontend/components/settings.js']) {
         for (const [, key] of read(file).matchAll(keyLiteral)) used.add(key);
     }
     for (const key of used) assert.ok(key in dictionaries.ar, `missing key ${key}`);

@@ -1,3 +1,5 @@
+// The safe bridge between a page and the app: the only functions a page may call
+// (window.electronAPI). Pages run sandboxed, with no access to Node or the file system.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
@@ -11,6 +13,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     armCapture: () => ipcRenderer.invoke('capture:arm'),
     setCaptureActive: (active) => ipcRenderer.send('capture:active', Boolean(active)),
     onCaptureStop: (callback) => ipcRenderer.on('capture:stop', () => callback()),
+    // The local links made on this network (title, device, kind, link), for the join page.
+    listLocalLinks: () => ipcRenderer.invoke('links:list-local'),
     findHostByCode: (code) => ipcRenderer.invoke('find-host', code),
     findGlobalHost: (code, username, relayUrl) =>
         ipcRenderer.invoke('find-global-host', { code, username, relayUrl }),

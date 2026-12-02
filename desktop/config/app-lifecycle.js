@@ -1,3 +1,5 @@
+// When the app quits: closing the window quits it, and the installer may ask a running
+// copy to quit before an update (--quit-for-update).
 const INSTALLER_SHUTDOWN_ARGUMENT = '--quit-for-update';
 
 function isInstallerShutdownRequest(argv) {
