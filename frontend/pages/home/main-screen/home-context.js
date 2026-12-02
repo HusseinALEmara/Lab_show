@@ -15,7 +15,7 @@
         'welcomePane', 'broadcastPane', 'livePage',
         // page 1: create a link, or join one (two tabs)
         'tabCreate', 'tabJoin', 'createCard', 'joinCard',
-        'meshTitle', 'meshCode', 'meshMaxViewers', 'meshNetworkMode', 'meshBroadcastKind', 'meshKindHint',
+        'meshTitle', 'meshCode', 'meshNetworkMode', 'meshBroadcastKind', 'meshKindHint',
         'meshUnlimited', 'meshUnlimitedWrap', 'meshDuration', 'meshCreateBtn', 'meshCreateProgress',
         'meshCreateStage', 'meshCreateTime', 'meshCreateStop', 'meshCreateStatus', 'meshLinkBox',
         'meshLinkText', 'meshCopyLinkBtn', 'meshCancelLinkBtn', 'meshReachNote', 'btnOpenLive',

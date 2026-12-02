@@ -87,9 +87,9 @@ function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio 
                 username: global ? name : '', relayToken, globalUrl, reachability,
                 publicReach: Boolean(webUrl || direct),
                 protocolVersion: protocolVersion || PROTOCOL_VERSION,
-                maxViewers: Number(maxViewers) === 0 ? 0 : (maxViewers || 20),
+                maxViewers: Number(maxViewers) === 0 ? 0 : (maxViewers || 30),
                 broadcastMode: single ? 'single' : 'many',
-                publicMaxViewers: single ? (publicMaxViewers === 0 ? 0 : (Number(publicMaxViewers) || 20)) : 20
+                publicMaxViewers: single ? (publicMaxViewers === 0 ? 0 : (Number(publicMaxViewers) || 30)) : 30
             });
             if (cancelled()) {
                 relay.closeRelay(publicRelay);

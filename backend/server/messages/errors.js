@@ -3,7 +3,7 @@
 // clients. A test checks that every key here has an Arabic and an English translation.
 const MESSAGES = {
     'host-only': 'هذا الإجراء متاح من نافذة التطبيق على هذا الجهاز فقط.',
-    'bad-code': 'الرمز غير صحيح أو منتهي.',
+    'bad-code': 'كلمة السر غير صحيحة أو انتهت صلاحية الرابط.',
     'code-taken': 'هذا الرمز مستخدم بالفعل؛ اختر رمزاً آخر.',
     'incompatible': 'إصدارات التطبيق غير متوافقة؛ حدّث كلا الجهازين إلى النسخة نفسها.',
     'global-auth': 'رابط الجلسة غير صالح لهذا الرمز.',

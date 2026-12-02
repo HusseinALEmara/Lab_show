@@ -103,3 +103,6 @@
     .student-card .card-actions { grid-column: 1 / -1; }
     .tile-preview { width: 92px; }
 }
+
+/* The Arabic hint inside the left-to-right password fields sits on the right. */
+[dir="rtl"] #meshCode::placeholder, [dir="rtl"] #meshJoinCode::placeholder { text-align: right; }

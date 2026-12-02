@@ -7,8 +7,8 @@ const {
 const { createRelayTree } = require('./session-relay-tree');
 
 const CONTROL_RATE_LIMIT = 12;
-const MAX_VIEWERS_DEFAULT = 20;
-const MAX_VIEWERS_ABSOLUTE = 20;
+const MAX_VIEWERS_DEFAULT = 30;
+const MAX_VIEWERS_ABSOLUTE = 30;
 const JOIN_ATTEMPT_LIMIT = 5; // max failed joins per minute per socket
 
 // Pure session state: no sockets, no timers, no Electron. Every decision the
@@ -86,7 +86,7 @@ function createSessionStore({ now = Date.now } = {}) {
             ? 0 : Math.min(Math.max(Number(maxViewers) || MAX_VIEWERS_DEFAULT, 1), MAX_VIEWERS_ABSOLUTE);
         // 0 means no limit for the single public broadcast; private members still
         // use the bounded direct-viewer count above.
-        const publicLimit = Number(publicMaxViewers) === 0 ? 0 : Math.min(Math.max(Number(publicMaxViewers) || 20, 1), 1000);
+        const publicLimit = Number(publicMaxViewers) === 0 ? 0 : Math.min(Math.max(Number(publicMaxViewers) || MAX_VIEWERS_DEFAULT, 1), 1000);
         session = {
             code: normalizeCode(code),
             title: normalizeTitle(title, 'جلسة البث'),

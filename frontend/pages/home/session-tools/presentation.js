@@ -7,9 +7,15 @@
     const H = window.LabShowHome;
     const { el, state } = H;
 
+    // The two picture buttons stay small icons: no words appear over the picture. Their
+    // meaning is given to screen readers only (aria-label).
     H.syncPresentationButtons = () => {
-        H.setText(el.btnDrawerCast, state.presenting ? 'video.restore' : 'video.cast');
-        H.setText(el.btnDrawerFullscreen, state.presenting ? 'video.restore' : 'video.full');
+        const icon = (button, normal, key) => {
+            button.textContent = state.presenting ? '\u21A9' : normal;
+            button.setAttribute('aria-label', H.t(state.presenting ? 'video.restore' : key));
+        };
+        icon(el.btnDrawerCast, '\u25A3', 'video.cast');
+        icon(el.btnDrawerFullscreen, '\u26F6', 'video.full');
     };
 
     H.togglePresentation = async () => {
