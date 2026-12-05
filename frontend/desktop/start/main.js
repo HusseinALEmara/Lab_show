@@ -30,6 +30,8 @@ const { registerCapture, installDisplayMediaHandler } = require('../ipc/capture-
 const { registerDisplay } = require('../ipc/display-ipc');
 const { registerHost } = require('../ipc/host-ipc');
 const { registerWindow } = require('../ipc/window-ipc');
+const { createKeys } = require('../ipc/keys-ipc');
+const { createApprovalWindow } = require('../windows/screens/approval-window');
 
 // The person's own notification setting is also kept on disk while hidden, so a crash or a
 // power cut cannot leave their notifications switched off (recovered at start-up).
@@ -38,7 +40,10 @@ const notificationGuard = createNotificationGuard({
 });
 const certificatePins = createCertificatePins();
 const captureConsent = createCaptureConsent();
-const backendProcess = createBackendProcess({ isQuitting: () => appState.isQuitting });
+// This device's broadcast keys: their private halves go to the back end only.
+let keys = null;
+const backendProcess = createBackendProcess({ isQuitting: () => appState.isQuitting, getKeys: () => keys.backendKeys() });
+keys = createKeys({ backendProcess });
 const settings = createSettings({ notificationGuard, captureConsent });
 const broadcastBar = createBroadcastBar({ captureConsent, onChange: () => settings.updateNotificationGuard() });
 
@@ -61,6 +66,9 @@ registerHost({ certificatePins, backendProcess });
 registerWindow({ refreshTray, updateNotificationGuard: settings.updateNotificationGuard });
 registerRoomWindow({ captureConsent, broadcastBar, updateNotificationGuard: settings.updateNotificationGuard });
 settings.register();
+keys.register();
+// The side notice of join requests ("ask me first"), never seen by screen capture.
+createApprovalWindow().register();
 
 app.setAppUserModelId('com.labshow.desktop');
 // Remote voices in a broadcast must play without a click first.
@@ -108,6 +116,7 @@ app.whenReady().then(async () => {
     installDisplayMediaHandler(session.defaultSession, captureConsent);
     installPagePermissions(session.defaultSession);
 
+    keys.ensureDefault('مفتاحي');
     const info = await backendProcess.start();
     appState.hostInfo = { ...info, hostSecret: HOST_SECRET, iceServers: [{ urls: STUN_URLS }, ...INSTITUTION_TURN] };
     const icon = createAppIcon();

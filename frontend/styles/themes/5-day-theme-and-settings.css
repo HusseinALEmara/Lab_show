@@ -71,3 +71,32 @@ body > .settings-fab {
 .settings-institution { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border, rgba(127, 127, 127, 0.25)); }
 .settings-institution .field-label.small { font-size: 0.85em; opacity: 0.85; }
 .settings-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* API keys in the settings window: each key's name, its text and its buttons. */
+.api-key-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow: auto; }
+.api-key { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 10px; border: 1px solid var(--border, rgba(127, 127, 127, 0.25)); }
+.api-key-text { font-size: 0.72rem; overflow-wrap: anywhere; }
+.approval-live { margin-top: 0; }
+
+/* The settings list: a button per page, the notifications switch, and the page shown in
+   the same panel with a back button. */
+.settings-head { display: flex; align-items: center; gap: 8px; }
+.settings-head h3 { flex: 1; margin: 0; }
+.settings-menu { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.settings-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    width: 100%; padding: 11px 12px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--border, rgba(127, 127, 127, 0.25)); background: transparent; color: inherit; font: inherit;
+}
+.settings-item:hover { border-color: var(--teal); }
+.settings-chevron { opacity: 0.6; font-size: 1.2em; }
+[dir="rtl"] .settings-chevron { transform: scaleX(-1); }
+.settings-switch input { width: 18px; height: 18px; accent-color: var(--teal); }
+.settings-page { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.settings-choices { display: flex; flex-direction: column; gap: 6px; }
+.settings-choice {
+    padding: 10px 12px; border-radius: 10px; cursor: pointer; text-align: start; font: inherit; color: inherit;
+    border: 1px solid var(--border, rgba(127, 127, 127, 0.25)); background: transparent;
+}
+.settings-choice.active { border-color: var(--teal); background: rgba(13, 148, 136, 0.15); font-weight: 600; }
+.settings-api-new .title-input { flex: 1; }

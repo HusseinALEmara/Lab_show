@@ -50,6 +50,10 @@
         state.boundSockets.add(socket);
 
         socket.on('session:state', onSessionState);
+        // "Ask me first": each request is shown in the side notice above every window (never
+        // in the broadcast); the owner's answer comes back through the app.
+        socket.on('join:request', (request) => { if (H.api.showJoinRequest) H.api.showJoinRequest(request); });
+        socket.on('join:request-gone', ({ requestId } = {}) => { if (H.api.removeJoinRequest) H.api.removeJoinRequest(requestId); });
         socket.on('session:ended', () => sessionOver('recv.ended'));
         socket.on('session:expired', () => sessionOver('recv.expired'));
         socket.on('session:full', () => H.setStatus(el.broadcastPill, 'err.session-full', 'err'));
@@ -99,4 +103,10 @@
             H.setText(el.btnControlToggle, state.controlAllowed ? 'control.revoke' : 'control.allow');
         });
     };
+    // The owner's answer in the side notice goes to this device's own server.
+    if (H.api && H.api.onJoinDecision) {
+        H.api.onJoinDecision(({ requestId, accept } = {}) => {
+            if (state.socket && state.socket.connected) state.socket.emit('host:join-decide', { requestId, accept: accept === true });
+        });
+    }
 }());

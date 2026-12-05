@@ -66,16 +66,14 @@
                 </div>
 
                 <div class="field">
-                    <label class="field-label" for="meshCode" data-i18n="mesh.code"></label>
-                    <input id="meshCode" class="title-input ltr" type="text" maxlength="12" autocomplete="off"
-                        data-i18n-placeholder="mesh.codePh" />
-                </div>
-
-                <div class="field">
                     <span class="field-label" data-i18n="mesh.maxViewers"></span>
                     <label class="settings-toggle" id="meshUnlimitedWrap">
                         <input id="meshUnlimited" type="checkbox" />
                         <span data-i18n="mesh.unlimited"></span>
+                    </label>
+                    <label class="settings-toggle" id="meshApprovalWrap">
+                        <input id="meshApproval" type="checkbox" />
+                        <span data-i18n="mesh.approval"></span>
                     </label>
                 </div>
 
@@ -137,15 +135,10 @@
             <div class="card action-card" id="joinCard" role="tabpanel" aria-labelledby="tabJoin" hidden>
                 <p class="hint" data-i18n="mesh.joinHint"></p>
 
-                <!-- Links made on this local network: copy one instead of typing it -->
-                <div class="local-links" id="localLinksBox">
-                    <div class="link-header">
-                        <span class="field-label" data-i18n="join.localLinks"></span>
-                        <button class="btn-ghost small" id="btnRefreshLocalLinks" type="button"
-                            data-i18n="join.refreshLocal"></button>
-                    </div>
-                    <p class="hint" id="localLinksEmpty" data-i18n="join.localSearching"></p>
-                    <ul class="local-link-list" id="localLinksList"></ul>
+                <!-- The links and keys this person can pick instead of typing them -->
+                <div class="join-tools">
+                    <button class="btn-secondary small" id="btnAvailableLinks" type="button" data-i18n="join.availableLinks"></button>
+                    <button class="btn-secondary small" id="btnSavedKeys" type="button" data-i18n="join.savedKeys"></button>
                 </div>
 
                 <div class="field">
@@ -156,9 +149,9 @@
 
                 <div class="form-row">
                     <div class="field">
-                        <label class="field-label" for="meshJoinCode" data-i18n="mesh.code"></label>
-                        <input id="meshJoinCode" class="title-input ltr" type="text" maxlength="12"
-                            autocomplete="off" data-i18n-placeholder="mesh.codePh" />
+                        <label class="field-label" for="meshJoinKey" data-i18n="mesh.key"></label>
+                        <input id="meshJoinKey" class="title-input ltr" type="text" maxlength="90"
+                            autocomplete="off" placeholder="LSK1-..." />
                     </div>
                     <div class="field">
                         <label class="field-label" for="meshJoinName" data-i18n="join.name"></label>
@@ -182,6 +175,11 @@
                     <h2 id="broadcastHeading" data-i18n="mesh.broadcastTitle"></h2>
                     <span class="broadcast-meta" id="broadcastMeta"></span>
                 </div>
+                <!-- "Ask me first", for the link owner, also while broadcasting -->
+                <label class="settings-toggle approval-live" id="approvalOnBroadcastWrap" hidden>
+                    <input id="approvalOnBroadcast" type="checkbox" />
+                    <span data-i18n="mesh.approval"></span>
+                </label>
                 <button class="btn-ghost" id="btnBackToWelcome" type="button"
                     data-i18n="mesh.backToWelcome"></button>
             </header>
@@ -270,6 +268,10 @@
                     <h2 id="drawerHeading" data-i18n="mesh.drawerBrowse"></h2>
                     <span class="broadcast-meta" id="liveMeta"></span>
                 </div>
+                <label class="settings-toggle approval-live" id="approvalOnLiveWrap" hidden>
+                    <input id="approvalOnLive" type="checkbox" />
+                    <span data-i18n="mesh.approval"></span>
+                </label>
                 <button class="btn-ghost" id="btnBackFromLive" type="button" data-i18n="mesh.backToWelcome"></button>
             </header>
             <div class="card live-shell live-body">
@@ -323,6 +325,50 @@
         data-i18n-title="room.micOn">🎙</button>
 
     <!-- Shared by every page: the network library, the link format, the languages, the media paths -->
+    <!-- Available links: the local network's, and the global ones used or saved before -->
+    <div class="modal-backdrop" id="linksModal" hidden>
+        <div class="modal card" role="dialog" aria-labelledby="linksModalTitle">
+            <div class="modal-head">
+                <h3 id="linksModalTitle" data-i18n="join.availableLinks"></h3>
+                <button class="btn-ghost small" id="btnCloseLinks" type="button" data-i18n="settings.close"></button>
+            </div>
+            <div class="segmented" id="linksTabs" role="tablist">
+                <button type="button" data-tab="local" class="active" data-i18n="join.tabLocal"></button>
+                <button type="button" data-tab="global" data-i18n="join.tabGlobal"></button>
+            </div>
+            <div class="local-links" id="localLinksBox">
+                <div class="link-header">
+                    <span class="field-label" data-i18n="join.localLinks"></span>
+                    <button class="btn-ghost small" id="btnRefreshLocalLinks" type="button" data-i18n="join.refreshLocal"></button>
+                </div>
+                <p class="hint" id="localLinksEmpty" data-i18n="join.localSearching"></p>
+                <ul class="local-link-list" id="localLinksList"></ul>
+            </div>
+            <div class="local-links" id="globalLinksBox" hidden>
+                <p class="hint" id="globalLinksEmpty" data-i18n="join.globalNone"></p>
+                <ul class="local-link-list" id="globalLinksList"></ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Saved keys: the keys other people gave, each with a name -->
+    <div class="modal-backdrop" id="keysModal" hidden>
+        <div class="modal card" role="dialog" aria-labelledby="keysModalTitle">
+            <div class="modal-head">
+                <h3 id="keysModalTitle" data-i18n="join.savedKeys"></h3>
+                <button class="btn-ghost small" id="btnCloseKeys" type="button" data-i18n="settings.close"></button>
+            </div>
+            <input id="keysSearch" class="title-input" type="search" autocomplete="off" data-i18n-placeholder="keys.searchPh" />
+            <div class="key-add">
+                <input id="newKeyValue" class="title-input ltr" type="text" maxlength="90" autocomplete="off" placeholder="LSK1-..." />
+                <input id="newKeyName" class="title-input" type="text" maxlength="60" autocomplete="off" data-i18n-placeholder="keys.namePh" />
+                <button class="btn-secondary small" id="btnSaveKey" type="button" data-i18n="keys.save"></button>
+            </div>
+            <p class="hint" id="keysStatus" role="status"></p>
+            <ul class="local-link-list" id="savedKeysList"></ul>
+        </div>
+    </div>
+
     <script src="../../../node_modules/socket.io-client/dist/socket.io.min.js"></script>
     <script src="../../media/adaptive-quality.js"></script>
     <script src="../../../backend/shared/protocol.js"></script>
@@ -348,6 +394,7 @@
     <script src="join-link/join-link.js"></script>
     <script src="join-link/join-session.js"></script>
     <script src="join-link/local-links.js"></script>
+    <script src="join-link/saved-items.js"></script>
     <script src="broadcast-page/broadcast-page.js"></script>
     <script src="broadcast-page/session-events.js"></script>
     <script src="broadcast-page/my-broadcast.js"></script>

@@ -84,18 +84,22 @@ A plain-HTTP address is never placed in a global link.
   pages may use the microphone (never the camera), screen capture, the clipboard and full
   screen only.
 
-## Settings (optional)
+## Settings
 
-The app works without any settings. An institution that wants every global link on its own
-domain opens **Settings > Institution's fixed address** in the app, types the domain address
-and the Cloudflare tunnel token, and chooses **Save and restart**. In the Cloudflare
-dashboard (Zero Trust > Networks > Tunnels) that domain is pointed to `http://localhost:47800`.
-The values are kept in the app's data folder, so updates keep them, and the token is never
-shown again.
+In the app, **Settings** holds the language, the appearance, **API keys** and **Block
+notifications**. Every change applies and is saved at once.
 
-Other options (its own TURN relay and STUN servers, the processor load limit, switching the
-free tunnel off) go in a `.env` file in the same data folder; the `.env` file in this
-repository lists each one with a short comment.
+**API keys** are what people type to join. Each copy of the app makes its own keys (a key can
+be named, copied and removed); the owner gives a key privately to the people who may join.
+When someone joins, their app sends the key with a request sealed to it; the owner's device
+compares the key with the keys made on it and opens the request with that key's private
+half. A key that does not match, or a request that does not open, is refused with the reason.
+People keep the keys they were given in **Saved keys** on the join page.
+
+An institution's own settings go in a `.env` file in the app's data folder: a fixed public
+address on its own domain (a Cloudflare named tunnel pointed to `http://localhost:47800`) and
+its tunnel token, its own TURN relay and STUN servers, the processor load limit, or switching
+the free tunnel off. The `.env` file in this repository lists each one with a short comment.
 
 ## Limitations
 

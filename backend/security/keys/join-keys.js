@@ -82,13 +82,24 @@ function sealJoin(keyText, token) {
     return seal(key, { k: key, t: String(token || '') });
 }
 
-// The owner's check: the request opens with the private key and names this very key and
-// this link's token. Returns 'ok', 'bad-key' or 'bad-token'.
+// The owner's check of one key: the request opens with that key's private half and names
+// this very key and this link's token. Returns 'ok', 'bad-key' or 'bad-token'.
 function checkJoin(privateKey, keyText, token, sealedText) {
     const payload = open(privateKey, sealedText);
     if (!payload || payload.k !== keyText) return 'bad-key';
     if (typeof payload.t !== 'string' || payload.t.length !== String(token || '').length) return 'bad-token';
     return crypto.timingSafeEqual(Buffer.from(payload.t), Buffer.from(String(token))) ? 'ok' : 'bad-token';
+}
+
+// The owner's check (founder's design, 2026-12-05): the joiner sends the key it holds with
+// its sealed request. The key is compared with every key made on this device (the keyring);
+// on a match, the request is opened with that key's private half. No match, or a request
+// that does not open, is refused. Returns 'ok', 'bad-key' or 'bad-token'.
+function checkJoinAgainst(keyring, keyText, token, sealedText) {
+    const key = normalizeKeyText(keyText);
+    const privateKey = key && keyring ? keyring.get(key) : null;
+    if (!privateKey) return 'bad-key';
+    return checkJoin(privateKey, key, token, sealedText);
 }
 
 // A short stable name for a key inside the stores (never shown, never a password).
@@ -161,5 +172,5 @@ function open(privateKey, sealedText) {
 
 module.exports = {
     PREFIX, generateKeyPair, privateKeyObject, publicKeyText, parsePublicKey, normalizeKeyText, seal, open,
-    sealJoin, checkJoin, keyId
+    sealJoin, checkJoin, checkJoinAgainst, keyId
 };

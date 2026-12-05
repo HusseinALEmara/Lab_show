@@ -3,8 +3,7 @@
 // relay, router port and tunnel go with it).
 const { MESSAGES } = require('../../server/messages/errors');
 const { safeCallback } = require('../../server/messages/socket-helpers');
-const { normalizeCode, isValidCode, codeForKey } = require('./session-fields');
-const { normalizeKeyText } = require('../../security/keys/join-keys');
+const { generateSessionCode } = require('./session-fields');
 
 function installSessionLifecycle(node, { closePublicPathsIfUnused }) {
     const { io, store } = node;
@@ -89,15 +88,10 @@ function installSessionLifecycle(node, { closePublicPathsIfUnused }) {
         });
     };
 
-    // A link is made with one of this device's own keys (its public half is what people
-    // type to join). Only a key whose private half this device holds can be used.
-    node.reserveKey = async (rawKey) => {
-        const key = normalizeKeyText(rawKey);
-        if (!key) return { ok: false, error: 'bad-key-format' };
-        const keyring = node.options.keyring;
-        if (!keyring || !keyring.get(key)) return { ok: false, error: 'no-key' };
-        return { ok: true, key, code: codeForKey(key) };
-    };
+    // A link is made without naming a key: whoever joins sends a key, and it must be one of
+    // the keys made on this device (Settings > API keys). The link's internal name is only
+    // an identifier, never typed and never a password.
+    node.reserveLink = async () => ({ ok: true, code: generateSessionCode(12) });
 }
 
 module.exports = { installSessionLifecycle };

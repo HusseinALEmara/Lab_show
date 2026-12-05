@@ -3,11 +3,13 @@
 // pause, rename itself, allow key control, and talk.
 // The member's screen never passes through this device: the member serves it from its
 // own device, and only this session's owner is told where (see handleFeed below).
+const { clientAddress } = require('../../../common/net-utils');
+const { tooSoon } = require('./join-wait');
 const { on, fail, safeCallback } = require('../../messages/socket-helpers');
 const { isCompatible, isSessionCompatible } = require('../../../shared/protocol');
 const { parseLink, connectTargets } = require('../../../shared/links');
 const { normalizeTitle } = require('../../../sessions/links/session-fields');
-const { normalizeKeyText, checkJoin } = require('../../../security/keys/join-keys');
+const { normalizeKeyText, checkJoinAgainst } = require('../../../security/keys/join-keys');
 const {
     secretsMatch, isOnLocalSubnet, isLoopbackAddress, stripIpv6Prefix, getLocalIPs
 } = require('../../../common/net-utils');
@@ -27,23 +29,22 @@ function feedIsValid(session, socket, link, key) {
 function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
     const { io, store } = node;
 
-    on(socket, 'student:join', ({ sealed, title, username, token, protocolVersion } = {}, callback) => {
+    on(socket, 'student:join', ({ key, sealed, title, username, token, protocolVersion } = {}, callback) => {
         const attempt = guard.guardedJoin(socket, callback, () => {
             const current = store.serialize();
             if (!isSessionCompatible(protocolVersion) || (current && !isCompatible(protocolVersion, current.protocolVersion))) {
                 return { ok: false, error: 'incompatible' };
             }
             // Every session link carries a token (local ones too); the key is typed by the
-            // joiner and never travels in the link. The request is sealed to the key: it must
-            // open with this device's private half and name the link's key.
+            // joiner and never travels in the link. The key is matched against the keys made
+            // on this device, and the request must open with that key's private half.
             if (current) {
                 const nameOk = current.networkMode !== 'global'
                     || !current.username || String(username || '').trim() === current.username;
                 if (!nameOk || !secretsMatch(current.relayToken, token)) {
                     return { ok: false, error: current.networkMode === 'global' ? 'global-auth' : 'bad-token' };
                 }
-                const privateKey = node.options.keyring && node.options.keyring.get(current.key);
-                if (!privateKey || checkJoin(privateKey, current.key, current.relayToken, sealed) !== 'ok') {
+                if (checkJoinAgainst(node.options.keyring, key, current.relayToken, sealed) !== 'ok') {
                     return { ok: false, error: 'bad-key' };
                 }
             }
@@ -70,7 +71,8 @@ function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
 
     // The owner decides; the person waits on this same connection.
     function waitForOwner(title, callback) {
-        const requestId = node.approvals.request({
+        const asked = node.approvals.request({
+            requester: clientAddress(socket.handshake),
             socketId: socket.id,
             name: normalizeTitle(title, 'Guest'),
             kind: 'session',
@@ -83,7 +85,8 @@ function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
                 welcome(joined, callback);
             }
         });
-        if (!requestId) return fail(callback, 'too-many-requests');
+        if (asked.full) return fail(callback, 'too-many-requests');
+        if (asked.waitMs) return tooSoon(callback, asked.waitMs);
         socket.emit('join:waiting');
     }
 
@@ -97,6 +100,7 @@ function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
             broadcasterId: session.broadcasterId,
             broadcastMode: session.broadcastMode,
             networkMode: session.networkMode,
+            title: session.title,
             expiresAt: session.expiresAt,
             maxViewers: session.maxViewers,
             directViewers: store.countDirectViewers(),

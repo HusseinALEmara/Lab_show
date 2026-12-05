@@ -29,7 +29,7 @@ function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio 
     on(socket, 'host:create', async (payload, callback) => {
         if (!node.isHost(socket)) return fail(callback, 'host-only');
         const {
-            key: requestedKey, title, durationMinutes, networkMode, username, maxViewers,
+            title, durationMinutes, networkMode, username, maxViewers,
             broadcastMode, publicMaxViewers, protocolVersion, createId, requireApproval
         } = payload || {};
         const global = networkMode === 'global';
@@ -54,7 +54,7 @@ function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio 
 
         try {
             progress('code');
-            const reserved = await node.reserveKey(requestedKey);
+            const reserved = await node.reserveLink();
             if (cancelled()) return;
             if (!reserved.ok) return failCreate(reserved.error);
             const code = reserved.code;
@@ -84,7 +84,7 @@ function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio 
             });
 
             const session = store.create({
-                code, key: reserved.key, requireApproval: requireApproval === true, title, durationMinutes, networkMode,
+                code, requireApproval: requireApproval === true, title, durationMinutes, networkMode,
                 username: global ? name : '', relayToken, globalUrl, reachability,
                 publicReach: Boolean(webUrl || direct),
                 protocolVersion: protocolVersion || PROTOCOL_VERSION,
@@ -104,7 +104,7 @@ function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio 
             let publicRoom = null;
             if (single) {
                 publicRoom = rooms.create({
-                    code, key: reserved.key, requireApproval: session.requireApproval,
+                    code, requireApproval: session.requireApproval,
                     title, networkMode, token: relayToken, link: globalUrl, reachability,
                     durationMinutes: session.durationMinutes, ownerName: name || 'Host',
                     maxViewers: session.publicMaxViewers
@@ -141,6 +141,16 @@ function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio 
         }
         node.cancelActiveCreate();
         safeCallback(callback, { ok: true });
+    });
+
+    // "Ask me first" can be switched on or off at any time, also while broadcasting: from then
+    // on everyone who joins waits for the owner (or nobody does).
+    on(socket, 'host:set-approval', ({ on: enabled } = {}, callback) => {
+        if (!node.isHost(socket)) return fail(callback, 'host-only');
+        if (!store.setRequireApproval(enabled === true)) return fail(callback, 'no-session');
+        if (rooms.room && store.session && rooms.room.code === store.session.code) rooms.setRequireApproval(enabled === true);
+        node.emitState();
+        safeCallback(callback, { ok: true, requireApproval: enabled === true });
     });
 
     // The owner's answer to a join request ("ask me first").

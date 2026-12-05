@@ -10,7 +10,8 @@ const { INSTITUTION_TURN, cloudflaredPath } = require('../config/network-setting
 // Proves a socket belongs to this computer's own Lab show windows (see backend node-state.js).
 const HOST_SECRET = crypto.randomBytes(32).toString('hex');
 
-function createBackendProcess({ isQuitting }) {
+// getKeys() -> this device's keys ({ publicText, privatePem }), handed to the back end at start.
+function createBackendProcess({ isQuitting, getKeys = () => [] }) {
     let backend = null;
     let port = Number(process.env.LABSHOW_PORT) || 0;
     let restarts = 0;
@@ -26,7 +27,8 @@ function createBackendProcess({ isQuitting }) {
             tunnelToken: process.env.LABSHOW_TUNNEL_TOKEN || '',
             publicUrl: process.env.LABSHOW_PUBLIC_URL || '',
             extraIceServers: INSTITUTION_TURN,
-            workDir: WORK_DIR
+            workDir: WORK_DIR,
+            keys: getKeys()
         };
     }
 

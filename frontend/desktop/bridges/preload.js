@@ -29,9 +29,23 @@ contextBridge.exposeInMainWorld('electronAPI', {
     restoreDisplay: () => ipcRenderer.invoke('display:restore'),
     getSettings: () => ipcRenderer.invoke('settings:get'),
     setSettings: (changes) => ipcRenderer.invoke('settings:set', changes),
-    getInstitution: () => ipcRenderer.invoke('institution:get'),
-    setInstitution: (values) => ipcRenderer.invoke('institution:set', values),
-    restartApp: () => ipcRenderer.invoke('app:restart'),
+    // Broadcast keys: this device's own (public halves only), the ones others gave, saved
+    // global links, and sealing a join request to a typed key.
+    myKeys: () => ipcRenderer.invoke('keys:mine'),
+    generateKey: (name) => ipcRenderer.invoke('keys:generate', { name }),
+    renameMyKey: (id, name) => ipcRenderer.invoke('keys:rename-mine', { id, name }),
+    removeMyKey: (id) => ipcRenderer.invoke('keys:remove-mine', { id }),
+    savedKeys: () => ipcRenderer.invoke('keys:saved'),
+    saveKey: (name, key) => ipcRenderer.invoke('keys:save', { name, key }),
+    removeSavedKey: (id) => ipcRenderer.invoke('keys:remove-saved', { id }),
+    savedLinks: () => ipcRenderer.invoke('links:saved'),
+    saveLink: (title, link) => ipcRenderer.invoke('links:save', { title, link }),
+    removeSavedLink: (id) => ipcRenderer.invoke('links:remove', { id }),
+    sealJoin: (key, token) => ipcRenderer.invoke('keys:seal', { key, token }),
+    // "Ask me first": a join request shown in the side notice, and the owner's answer.
+    showJoinRequest: (request) => ipcRenderer.send('approval:show', request),
+    removeJoinRequest: (requestId) => ipcRenderer.send('approval:gone', requestId),
+    onJoinDecision: (callback) => ipcRenderer.on('approval:decision', (_event, decision) => callback(decision)),
     onRoomOwnerState: (callback) => ipcRenderer.on('room:owner-state', (_event, state) => callback(state)),
 
     onTrayStopBroadcast: (callback) => ipcRenderer.on('tray:stop-broadcast', () => callback()),

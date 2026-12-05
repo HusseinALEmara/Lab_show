@@ -45,8 +45,8 @@
         H.renderLivePage();
     };
 
-    // Connects to one member's own broadcast (its address, pinned certificate and code).
-    H.watchFeed = async ({ studentId, link, code } = {}) => {
+    // Connects to one member's own broadcast (its address, pinned certificate and key).
+    H.watchFeed = async ({ studentId, link, key } = {}) => {
         if (state.myRole !== 'host') return;
         const parsed = H.Links.parseLink(link);
         if (!parsed || parsed.kind !== 'room') return;
@@ -59,7 +59,7 @@
         entry.viewer = viewer;
         await viewer.start({
             urls: H.Links.connectTargets(parsed),
-            code,
+            key,
             token: parsed.token,
             name: H.t('mesh.hostName'),
             onLive: (stream) => {

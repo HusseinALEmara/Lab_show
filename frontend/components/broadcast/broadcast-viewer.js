@@ -143,9 +143,10 @@
             }
         }
 
-        // urls: the link's addresses in order; code: typed by the person; token: from the link.
-        // Resolves true once joined; the refusal reason reaches onStatus / onRefused.
-        async function start({ urls, code, token, name, ...handlers }) {
+        // urls: the link's addresses; key: typed by the person (the broadcast's public key);
+        // token: from the link. The request is sealed to the key by the app (never by this page
+        // with any secret). Resolves true once joined; the refusal reaches onStatus / onRefused.
+        async function start({ urls, key, token, name, ...handlers }) {
             notify = Shared.notifier(handlers);
             ended = false;
             notify('onStatus', 'room.connecting');
@@ -157,8 +158,17 @@
             socket.on('room:participants', (list) => notify('onParticipants', list));
             socket.on('room:comment', (comment) => notify('onComment', comment));
             socket.on('disconnect', () => { if (!ended) notify('onStatus', 'room.disconnected', 'err'); });
+            const sealed = await Shared.sealJoin(key, token);
+            if (!sealed.ok) {
+                notify('onStatus', 'err.bad-key-format', 'err');
+                notify('onRefused', { error: 'bad-key-format' });
+                end();
+                return false;
+            }
+            // With "ask me first" the owner decides; the answer may take up to two minutes.
+            socket.once('join:waiting', () => notify('onStatus', 'mesh.waitingApproval'));
             const joined = await new Promise((resolve) => {
-                socket.timeout(8000).emit('room:join', { code, token, name, protocolVersion: Shared.protocolVersion() },
+                socket.timeout(130000).emit('room:join', { key, sealed: sealed.sealed, token, name, protocolVersion: Shared.protocolVersion() },
                     (error, response) => resolve({ error, response }));
             });
             if (joined.error || !joined.response || !joined.response.ok) {

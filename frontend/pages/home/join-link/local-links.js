@@ -23,17 +23,7 @@
         const text = document.createElement('code');
         text.className = 'local-link-text';
         text.textContent = entry.link;
-        const copy = document.createElement('button');
-        copy.type = 'button';
-        copy.className = 'btn-secondary small';
-        H.setText(copy, 'join.copyLink');
-        copy.addEventListener('click', () => {
-            el.meshJoinLink.value = entry.link;
-            navigator.clipboard.writeText(entry.link).catch(() => {});
-            H.setStatus(el.meshJoinStatus, 'join.linkCopied', 'ok');
-            el.meshJoinCode.focus();
-        });
-        li.append(title, copy, meta, text);
+        li.append(title, H.itemButtons(entry.link, () => H.useLink(entry.link)), meta, text);
         return li;
     }
 

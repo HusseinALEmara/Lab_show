@@ -64,6 +64,14 @@
         });
     }
 
+    // The join request sealed to a typed key, by the app's main process (the page never
+    // handles a private key). Returns { ok, sealed } or { ok: false, error }.
+    async function sealJoin(key, token) {
+        const api = window.electronAPI;
+        if (!api || !api.sealJoin) return { ok: false, error: 'bad-key-format' };
+        return (await api.sealJoin(String(key || ''), String(token || ''))) || { ok: false, error: 'bad-key-format' };
+    }
+
     // Calls a page's handler by name when the page gave one.
     function notifier(handlers) {
         return (name, ...args) => {
@@ -72,6 +80,6 @@
     }
 
     window.LabShowBroadcastShared = {
-        OWNER_ID, DIRECT_TIMEOUT_MS, failureKey, protocolVersion, openMicStream, captureScreen, connectFirst, notifier
+        OWNER_ID, DIRECT_TIMEOUT_MS, failureKey, protocolVersion, openMicStream, captureScreen, connectFirst, notifier, sealJoin
     };
 }());

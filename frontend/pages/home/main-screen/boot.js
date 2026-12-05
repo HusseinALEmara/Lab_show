@@ -12,6 +12,7 @@
     H.bindCreateLink();
     H.bindJoinLink();
     H.bindLocalLinks();
+    H.bindSavedItems();
     H.bindBroadcastPage();
     H.bindLivePage();
     H.bindSessionTools();

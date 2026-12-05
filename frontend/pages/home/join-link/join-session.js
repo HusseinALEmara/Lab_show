@@ -1,5 +1,5 @@
 // Joining a session (a "send" link): connect to the link owner's server, sign in with the
-// link's token and the typed code, then share this screen. This device serves its own
+// link's token and a request sealed to the typed key, then share this screen. This device serves its own
 // screen (see broadcast-page/my-broadcast.js); the owner's server only learns where.
 (function () {
     'use strict';
@@ -14,10 +14,21 @@
         return Boolean(state.socket);
     }
 
-    function signIn(parsed, code, name) {
+    // The request is sealed to the typed key by the app; with "ask me first" the owner
+    // answers within two minutes, so the wait is long and its state is shown.
+    async function signIn(parsed, key, name) {
+        const sealed = await window.LabShowBroadcastShared.sealJoin(key, parsed.token);
+        if (!sealed.ok) {
+            H.setStatus(el.meshJoinStatus, 'err.bad-key-format', 'err');
+            throw Object.assign(new Error('bad-key-format'), { refused: true });
+        }
+        state.socket.once('join:waiting', () => H.setStatus(el.meshJoinStatus, 'mesh.waitingApproval'));
         return new Promise((resolve, reject) => {
-            state.socket.timeout(10000).emit('student:join', {
-                code,
+            state.socket.timeout(130000).emit('student:join', {
+                // The key the person holds, and the request sealed to it: the owner's device
+                // matches the key with its own and opens the request with its private half.
+                key,
+                sealed: sealed.sealed,
                 title: name,
                 // The link's name is part of a global session's credential: sent exactly.
                 username: parsed.username || '',
@@ -38,15 +49,16 @@
     }
 
     // urls: every address of the link; the first that answers is used.
-    H.joinSession = async (urls, parsed, code, name) => {
+    H.joinSession = async (urls, parsed, key, name) => {
         if (!(await connect(urls)) || !state.socket) throw new Error('connect failed');
-        state.sessionCode = code;
+        state.sessionCode = key;
         state.networkMode = parsed.mode;
-        const response = await signIn(parsed, code, name);
+        const response = await signIn(parsed, key, name);
         state.myStudentId = response.studentId;
         state.myRole = response.role || 'viewer';
         state.sessionBroadcasterId = response.broadcasterId || null;
-        state.sessionCode = code;
+        state.joinedTitle = response.title || '';
+        state.sessionCode = key;
         H.syncFloatingMic();
         H.showPane('broadcast');
         H.setupBroadcastUI();

@@ -15,12 +15,17 @@
         'welcomePane', 'broadcastPane', 'livePage',
         // page 1: create a link, or join one (two tabs)
         'tabCreate', 'tabJoin', 'createCard', 'joinCard',
-        'meshTitle', 'meshCode', 'meshNetworkMode', 'meshBroadcastKind', 'meshKindHint',
+        'meshTitle', 'meshApproval', 'approvalOnBroadcast', 'approvalOnBroadcastWrap', 'approvalOnLive', 'approvalOnLiveWrap',
+        'meshNetworkMode', 'meshBroadcastKind', 'meshKindHint',
         'meshUnlimited', 'meshUnlimitedWrap', 'meshDuration', 'meshCreateBtn', 'meshCreateProgress',
         'meshCreateStage', 'meshCreateTime', 'meshCreateStop', 'meshCreateStatus', 'meshLinkBox',
         'meshLinkText', 'meshCopyLinkBtn', 'meshCancelLinkBtn', 'meshReachNote', 'btnOpenLive',
-        'meshJoinLink', 'meshJoinCode', 'meshJoinName', 'meshJoinBtn', 'meshJoinStatus',
-        'localLinksBox', 'btnRefreshLocalLinks', 'localLinksEmpty', 'localLinksList',
+        'meshJoinLink', 'meshJoinKey', 'meshJoinName', 'meshJoinBtn', 'meshJoinStatus',
+        'btnAvailableLinks', 'btnSavedKeys',
+        // the two pop-ups of the join tab: available links, saved keys
+        'linksModal', 'btnCloseLinks', 'linksTabs', 'localLinksBox', 'btnRefreshLocalLinks', 'localLinksEmpty',
+        'localLinksList', 'globalLinksBox', 'globalLinksEmpty', 'globalLinksList',
+        'keysModal', 'btnCloseKeys', 'keysSearch', 'newKeyValue', 'newKeyName', 'btnSaveKey', 'keysStatus', 'savedKeysList',
         // page 2: my broadcast, or the broadcast I receive
         'broadcastHeading', 'broadcastMeta', 'broadcasterCard', 'viewerCard', 'waitingCard', 'selfVideo',
         'selfLabel', 'remoteVideo', 'viewerTitle', 'btnStopBroadcast', 'btnControlToggle', 'keyPad',
@@ -120,7 +125,8 @@
         QualityApi: window.AdaptiveQuality,
         RoomInline: window.LabShowRoomInline,
         // The person making a link always types the code; nothing here invents one.
-        MANUAL_CODE_PATTERN: /^(?:\d{6}|[A-Z2-9]{12})$/,
+        // A broadcast key as typed or pasted (its checksum is checked by the app).
+        KEY_PATTERN: /^LSK1-?[A-Z2-9 -]{50,80}$/i,
         setStatus, segmentValue, bindSegmented, copyText, protocolVersion
     };
 }());

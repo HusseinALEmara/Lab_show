@@ -7,18 +7,13 @@
 
     const H = window.LabShowHome;
     const { el, state } = H;
-    const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let feed = null; // the broadcast owner serving this screen
 
-    // A fresh random 12-letter code for this broadcast: only the link owner receives it.
-    function randomCode() {
-        const bytes = crypto.getRandomValues(new Uint8Array(12));
-        return Array.from(bytes, (byte) => CODE_LETTERS[byte % CODE_LETTERS.length]).join('');
-    }
 
-    function tellOwner(room, code) {
+    // The owner is told where this broadcast is and which key (of this device) opens it.
+    function tellOwner(room, key) {
         if (!state.socket || !state.socket.connected) return;
-        state.socket.timeout(10000).emit('student:feed', { link: room.link, code }, (error, reply) => {
+        state.socket.timeout(10000).emit('student:feed', { link: room.link, key }, (error, reply) => {
             if (error || !reply || !reply.ok) H.setStatus(el.broadcastPill, H.errorKey(reply, 'err.bad-feed'), 'err');
             else H.setText(el.broadcastPill, 'mesh.broadcasting');
         });
@@ -28,13 +23,16 @@
         if (feed || !state.socket || !state.socket.connected || state.myRole === 'host') return;
         const hostInfo = await H.api.getHostInfo();
         if (!hostInfo) return H.setStatus(el.broadcastPill, 'send.captureFailed', 'err');
-        const code = randomCode();
+        // This device's own key opens its broadcast; only the link owner is told it.
+        const mine = H.api.myKeys ? await H.api.myKeys() : [];
+        const key = mine && mine[0] ? mine[0].publicText : '';
+        if (!key) return H.setStatus(el.broadcastPill, 'err.no-key', 'err');
         feed = window.LabShowBroadcastOwner.create();
         const started = await feed.start({
             hostInfo,
             open: {
                 own: {
-                    code, title, networkMode, ownerName: title, durationMinutes: 480,
+                    key, title, networkMode, ownerName: title, durationMinutes: 480,
                     // Only the link owner watches this broadcast.
                     maxViewers: 1
                 }
@@ -51,7 +49,7 @@
                 }
             },
             onStatus: (key, type) => { if (type === 'err') H.setStatus(el.broadcastPill, key, 'err'); },
-            onCreated: (room) => tellOwner(room, code),
+            onCreated: (room) => tellOwner(room, key),
             onCreateFailed: (reply) => {
                 H.stopMyBroadcast();
                 H.setStatus(el.broadcastPill, H.errorKey(reply, 'room.joinFailed'), 'err');

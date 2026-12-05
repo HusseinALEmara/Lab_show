@@ -1,17 +1,19 @@
 // What a viewer of this device's public broadcast may do: join with the link and the typed
 // key, leave, comment, choose the WebSocket path, ask for a key frame, talk, and exchange
 // WebRTC signaling with the streaming window (never with another viewer).
+const { clientAddress } = require('../../../common/net-utils');
+const { tooSoon } = require('../members/join-wait');
 const { on, fail, safeCallback, isMediaChunk } = require('../../messages/socket-helpers');
 const { OWNER_ID } = require('../../../sessions/public-broadcast/room-store');
 const { PROTOCOL_VERSION, isCompatible } = require('../../../shared/protocol');
-const { checkJoin } = require('../../../security/keys/join-keys');
+const { checkJoinAgainst } = require('../../../security/keys/join-keys');
 const { normalizeTitle } = require('../../../sessions/links/session-fields');
 const { secretsMatch } = require('../../../common/net-utils');
 
 function registerRoomViewerHandlers(node, socket, { guard, relay, allowTraffic }) {
     const { io, store, rooms } = node;
 
-    on(socket, 'room:join', ({ sealed, token, name, protocolVersion } = {}, callback) => {
+    on(socket, 'room:join', ({ key, sealed, token, name, protocolVersion } = {}, callback) => {
         const attempt = guard.guardedJoin(socket, callback, () => {
             if (!isCompatible(protocolVersion, PROTOCOL_VERSION)) return { ok: false, error: 'incompatible' };
             // A busy device takes nobody new; the refused person learns how many it carries.
@@ -19,10 +21,9 @@ function registerRoomViewerHandlers(node, socket, { guard, relay, allowTraffic }
             const room = rooms.room;
             if (!room) return { ok: false, error: 'no-room' };
             if (!secretsMatch(room.token, String(token || ''))) return { ok: false, error: 'bad-token' };
-            // The request is sealed to the broadcast's key: it opens only with this device's
-            // private half and must name that key.
-            const privateKey = node.options.keyring && node.options.keyring.get(room.key);
-            if (!privateKey || checkJoin(privateKey, room.key, room.token, sealed) !== 'ok') return { ok: false, error: 'bad-key' };
+            // The key is matched against the keys made on this device; the request must open
+            // with that key's private half.
+            if (checkJoinAgainst(node.options.keyring, key, room.token, sealed) !== 'ok') return { ok: false, error: 'bad-key' };
             const holdsLink = true;
             // Only with no fixed limit (the attendee switch on) does the device's load decide.
             if (holdsLink && room.maxViewers === 0 && !rooms.viewerBySocket(socket.id) && guard.isBusy()) {
@@ -36,7 +37,8 @@ function registerRoomViewerHandlers(node, socket, { guard, relay, allowTraffic }
         if (!attempt || attempt.ok === undefined) return;
         if (!attempt.ok) return guard.refuse(callback, attempt);
         if (attempt.pending) {
-            const requestId = node.approvals.request({
+            const asked = node.approvals.request({
+                requester: clientAddress(socket.handshake),
                 socketId: socket.id,
                 name: normalizeTitle(name, 'Guest'),
                 kind: 'room',
@@ -49,7 +51,8 @@ function registerRoomViewerHandlers(node, socket, { guard, relay, allowTraffic }
                     welcomeViewer(joined, callback);
                 }
             });
-            if (!requestId) return fail(callback, 'too-many-requests');
+            if (asked.full) return fail(callback, 'too-many-requests');
+            if (asked.waitMs) return tooSoon(callback, asked.waitMs);
             socket.emit('join:waiting');
             return;
         }

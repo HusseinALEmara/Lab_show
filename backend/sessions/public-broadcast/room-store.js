@@ -57,7 +57,6 @@ function createRoomStore({ now = Date.now } = {}) {
         if (!room) return null;
         return {
             code: room.code,
-            key: room.key,
             requireApproval: room.requireApproval,
             title: room.title,
             networkMode: room.networkMode,
@@ -76,7 +75,7 @@ function createRoomStore({ now = Date.now } = {}) {
     }
 
     function create({
-        code, key = '', requireApproval = false, title, networkMode, token, link = '', reachability = 'lan', durationMinutes, ownerName,
+        code, requireApproval = false, title, networkMode, token, link = '', reachability = 'lan', durationMinutes, ownerName,
         maxViewers = MAX_VIEWERS
     }) {
         const duration = normalizeDurationMinutes(durationMinutes);
@@ -84,7 +83,6 @@ function createRoomStore({ now = Date.now } = {}) {
         const viewerLimit = Number(maxViewers) === 0 ? 0 : Math.min(Math.max(Number(maxViewers) || MAX_VIEWERS, 1), 2000);
         room = {
             code: normalizeCode(code),
-            key: typeof key === 'string' ? key : '',
             requireApproval: requireApproval === true,
             maxViewers: viewerLimit,
             title: normalizeTitle(title, 'Lab show'),
@@ -106,6 +104,12 @@ function createRoomStore({ now = Date.now } = {}) {
 
     function clear() {
         room = null;
+    }
+
+    function setRequireApproval(enabled) {
+        if (!room) return false;
+        room.requireApproval = enabled === true;
+        return true;
     }
 
     function join({ code, token, name, socketId }) {
@@ -181,6 +185,7 @@ function createRoomStore({ now = Date.now } = {}) {
     }
 
     return {
+        setRequireApproval,
         create,
         clear,
         isExpired,

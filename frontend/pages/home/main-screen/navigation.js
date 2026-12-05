@@ -7,10 +7,12 @@
     const { el, state } = H;
 
     H.showPane = (name, resetWelcomeTab = false) => {
+        if (H.syncApprovalToggles) H.syncApprovalToggles();
         el.welcomePane.hidden = name !== 'welcome';
         el.broadcastPane.hidden = name !== 'broadcast';
         el.livePage.hidden = name !== 'live';
-        if (H.watchLocalLinks) H.watchLocalLinks(name === 'welcome' && !el.joinCard.hidden);
+        // The local links are looked for only while their pop-up is open (saved-items.js).
+        if (H.watchLocalLinks && el.linksModal.hidden) H.watchLocalLinks(false);
         if (name === 'welcome' && resetWelcomeTab) H.showWelcomeTab('create');
         if (name !== 'welcome') H.I18n.apply(document);
         if (name === 'live') H.renderLivePage();
@@ -25,7 +27,7 @@
         el.tabCreate.setAttribute('aria-selected', String(createActive));
         el.tabJoin.setAttribute('aria-selected', String(!createActive));
         // The local links are looked for only while the join tab is open.
-        if (H.watchLocalLinks) H.watchLocalLinks(!createActive && !el.welcomePane.hidden);
+        if (H.watchLocalLinks && el.linksModal.hidden) H.watchLocalLinks(false);
     };
 
     // The live page lists the broadcasts first; a single broadcast of my own starts here

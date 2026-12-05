@@ -39,7 +39,6 @@ function createSessionStore({ now = Date.now } = {}) {
         if (!session) return null;
         return {
             code: session.code,
-            key: session.key,
             requireApproval: session.requireApproval,
             title: session.title,
             networkMode: session.networkMode,
@@ -79,7 +78,7 @@ function createSessionStore({ now = Date.now } = {}) {
     }
 
     function create({
-        code, key = '', title, durationMinutes, networkMode, username, relayToken, globalUrl, protocolVersion, reachability = 'lan',
+        code, title, durationMinutes, networkMode, username, relayToken, globalUrl, protocolVersion, reachability = 'lan',
         publicReach = false, maxViewers = MAX_VIEWERS_DEFAULT, broadcastMode = 'many', publicMaxViewers = 0,
         requireApproval = false
     }) {
@@ -92,7 +91,6 @@ function createSessionStore({ now = Date.now } = {}) {
         const publicLimit = Number(publicMaxViewers) === 0 ? 0 : Math.min(Math.max(Number(publicMaxViewers) || MAX_VIEWERS_DEFAULT, 1), 1000);
         session = {
             code: normalizeCode(code),
-            key: typeof key === 'string' ? key : '',
             // The owner accepts or refuses each person who joins (the "ask me first" switch).
             requireApproval: requireApproval === true,
             title: normalizeTitle(title, 'جلسة البث'),
@@ -118,6 +116,13 @@ function createSessionStore({ now = Date.now } = {}) {
 
     function clear() {
         session = null;
+    }
+
+    // "Ask me first" switched while the link is live.
+    function setRequireApproval(enabled) {
+        if (!session) return false;
+        session.requireApproval = enabled === true;
+        return true;
     }
 
     // join: the device joining with the session link becomes the presenter when no
@@ -299,6 +304,7 @@ function createSessionStore({ now = Date.now } = {}) {
     }
 
     return {
+        setRequireApproval,
         create,
         clear,
         isExpired,

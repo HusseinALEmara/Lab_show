@@ -56,8 +56,6 @@
 
     async function createLink() {
         if (!H.hasBridge) return H.setStatus(el.meshCreateStatus, 'send.desktopOnly', 'err');
-        const code = el.meshCode.value.trim().toUpperCase();
-        if (!H.MANUAL_CODE_PATTERN.test(code)) return H.setStatus(el.meshCreateStatus, 'mesh.badCode', 'err');
         // This click is the consent: the broadcast starts by itself, no pop-up to wait on.
         if (H.api.armCapture) await H.api.armCapture();
         const title = el.meshTitle.value.trim() || H.t('mesh.defaultTitle');
@@ -84,7 +82,7 @@
             if (!H.createStillActive(seq)) return;
             // A global link waits for the router and the HTTPS tunnel: give it the full time.
             state.socket.timeout(mode === 'global' ? 180000 : 20000).emit('host:create', {
-                code,
+                requireApproval: el.meshApproval.checked,
                 title,
                 durationMinutes: duration,
                 networkMode: mode,
