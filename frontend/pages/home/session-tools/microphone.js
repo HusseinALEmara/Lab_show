@@ -58,6 +58,8 @@
         const label = H.t(on ? 'room.micOff' : 'room.micOn');
         el.btnFloatingMic.title = label;
         el.btnFloatingMic.setAttribute('aria-label', label);
+        // The floating toolbar shows the same microphone.
+        if (H.api && H.api.setMicState) H.api.setMicState({ available: sessionIsActive(), on });
     };
 
     function stopSessionMic() {
@@ -117,5 +119,8 @@
 
     H.bindSessionTools = () => {
         el.btnFloatingMic.addEventListener('click', toggleFloatingMic);
+        if (H.api && H.api.onToolbarAction) {
+            H.api.onToolbarAction((action) => { if (action === 'mic' && sessionIsActive()) toggleFloatingMic(); });
+        }
     };
 }());

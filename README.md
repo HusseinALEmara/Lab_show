@@ -21,16 +21,18 @@ closes and replaces it.
      all on one page, for example a teacher following students' work in a lab.
 
    The host then chooses the network (local or global), how long the link stays valid, the
-   maximum number of viewers, and a **code**: 12 letters or digits, or 6 digits.
-2. **Share the link and say the code.** The link never contains the code. The host sends the
-   link in writing and tells the code by voice or in a separate message, and each
-   participant types it.
-3. **Join.** Participants paste the link, type the code and their name, and choose Join. On
-   a local network the join page also lists the links made nearby, each with a copy button,
-   so nobody has to type a long address.
+   number of attendees (30, or as many as the device can carry), and whether to be asked
+   before anyone joins.
+2. **Share the link and give a key.** The host makes keys in **Settings > API keys** and
+   gives one privately to the people who may join. The link never contains a key.
+3. **Join.** Participants paste the link, type the key and their name, and choose Join.
+   **Available links** lists the links of the local network and the global links used
+   before; **Saved keys** keeps the keys they were given. Each item has a copy button and an
+   arrow that puts it straight into its field.
 4. **Broadcast.** Sharing starts as soon as the link is created or joined: there is no extra
-   start button and no system pop-up. A red "your screen is being broadcast" bar stays on
-   top of the screen with a stop button, so it is always clear when a screen is shared.
+   start button and no system pop-up. A floating toolbar (microphone, pause, stop) stays on
+   the screen edge it is dragged to; join requests appear beside it with accept and refuse.
+   Neither appears in the broadcast.
 
 ## Features
 
@@ -43,9 +45,13 @@ closes and replaces it.
   each participant's microphone can be switched on during the session.
 - **Adaptive quality.** The picture uses a direct WebRTC connection when the network allows
   it, and switches to WebSocket when it does not. Quality adjusts to the bandwidth.
-- **Viewer limit.** The host either types a number or lets the device decide: new people are
-  refused while the device's processor stays above its limit (85% by default) or less than
-  400 MB of memory is left.
+- **Attendee limit.** 30 attendees, or, with the switch on, as many as the device can carry:
+  new people are refused while its processor stays above its limit (85% by default) or less
+  than 400 MB of memory is left.
+- **Ask me first.** With the switch on (also while broadcasting), whoever joins with a right
+  key waits for the owner to accept. A request nobody answers is refused after 45 seconds;
+  after each refusal the same device waits longer before asking again (10 s, 15 s, 30 s,
+  1 min, then doubling).
 - **Key control (local only).** A presenter can allow viewers to press a small set of keys on
   their device, such as the arrow keys for slides, and can withdraw it at any time.
 - **Quiet broadcasting.** Windows notifications can be hidden while the screen is shared, and
@@ -68,14 +74,16 @@ A plain-HTTP address is never placed in a global link.
 
 ## Security
 
-- The broadcast password is the only key to a broadcast. It is never in the link, and it is
-  checked by the broadcasting device. Repeated wrong passwords lock that address out for a
-  while, and many addresses guessing together pause joining to that link for a few minutes.
-  No network message ever asks whether a password is in use.
-- Each link also carries a random token, so a guessed password alone is not enough to join.
+- A broadcast key opens a link. The joining app sends the key with a request sealed to it
+  (X25519, HKDF-SHA256, AES-256-GCM); the owner's device matches the key with the keys made
+  on it and opens the request with that key's private half, which never leaves the app and
+  is protected by Windows (DPAPI). Wrong keys lock that address out for a while, and many
+  addresses guessing together pause joining to that link for a few minutes. No network
+  message ever asks about a key.
+- Each link also carries a random token, so a key alone is not enough for another link.
 - Every link is encrypted, on the local network too: it points at the device's own TLS port
   (TLS 1.3) and carries its certificate's fingerprint, and the joining app accepts that
-  certificate only. Nobody on the same Wi-Fi can read the password or the picture.
+  certificate only. Nobody on the same Wi-Fi can read the key, the request or the picture.
 - Connections are limited per address and in total. Messages from anyone who has not joined
   are size-limited, and unjoined connections are closed after 20 seconds.
 - The app runs on Electron with sandboxed pages, context isolation and locked Electron fuses.

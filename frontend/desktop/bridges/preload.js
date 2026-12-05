@@ -46,6 +46,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     showJoinRequest: (request) => ipcRenderer.send('approval:show', request),
     removeJoinRequest: (requestId) => ipcRenderer.send('approval:gone', requestId),
     onJoinDecision: (callback) => ipcRenderer.on('approval:decision', (_event, decision) => callback(decision)),
+    // The floating toolbar: the microphone's state goes to it; its microphone click and its
+    // pause come back here.
+    setMicState: (state) => ipcRenderer.send('toolbar:mic-state', state),
+    onToolbarAction: (callback) => ipcRenderer.on('toolbar:action', (_event, action) => callback(action)),
+    onCapturePause: (callback) => ipcRenderer.on('capture:pause', (_event, paused) => callback(paused === true)),
     onRoomOwnerState: (callback) => ipcRenderer.on('room:owner-state', (_event, state) => callback(state)),
 
     onTrayStopBroadcast: (callback) => ipcRenderer.on('tray:stop-broadcast', () => callback()),

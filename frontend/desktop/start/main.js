@@ -31,7 +31,6 @@ const { registerDisplay } = require('../ipc/display-ipc');
 const { registerHost } = require('../ipc/host-ipc');
 const { registerWindow } = require('../ipc/window-ipc');
 const { createKeys } = require('../ipc/keys-ipc');
-const { createApprovalWindow } = require('../windows/screens/approval-window');
 
 // The person's own notification setting is also kept on disk while hidden, so a crash or a
 // power cut cannot leave their notifications switched off (recovered at start-up).
@@ -67,8 +66,8 @@ registerWindow({ refreshTray, updateNotificationGuard: settings.updateNotificati
 registerRoomWindow({ captureConsent, broadcastBar, updateNotificationGuard: settings.updateNotificationGuard });
 settings.register();
 keys.register();
-// The side notice of join requests ("ask me first"), never seen by screen capture.
-createApprovalWindow().register();
+// The floating toolbar (microphone, pause, stop) and the join requests beside it.
+broadcastBar.register();
 
 app.setAppUserModelId('com.labshow.desktop');
 // Remote voices in a broadcast must play without a click first.
@@ -122,6 +121,8 @@ app.whenReady().then(async () => {
     const icon = createAppIcon();
     const mainWindow = createMainWindow({ icon, quitApplication });
     createTray(icon, quitApplication);
+    // The floating toolbar is loaded now, hidden, so it appears at once when needed.
+    broadcastBar.prepare();
     // pathToFileURL encodes spaces in paths such as "C:\Users\Alwand Center\...".
     await mainWindow.loadURL(pathToFileURL(PAGES.home).href);
 }).catch((error) => {

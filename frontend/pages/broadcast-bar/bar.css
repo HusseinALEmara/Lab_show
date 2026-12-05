@@ -1,22 +1,71 @@
-/* Look of the "your screen is being broadcast" bar: a small red pill at the top of the screen. */
+/* Look of the floating toolbar: round buttons on a dark strip, upright on the screen's left
+   or right and lying on its top or bottom; the panel (stop question, join requests) sits on
+   the screen's side of it. An active button changes colour; the microphone glows and pulses. */
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
 body {
     font-family: system-ui, "Segoe UI", Tahoma, sans-serif;
-    display: flex; align-items: center; justify-content: center;
-    -webkit-user-select: none; user-select: none;
+    -webkit-user-select: none; user-select: none; color: #e6f2f2;
 }
-.bar {
-    display: flex; align-items: center; gap: 10px;
-    height: 36px; padding: 0 6px 0 14px; border-radius: 18px;
-    background: #b91c1c; color: #fff; font-size: 14px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-    -webkit-app-region: drag;
+.layout { display: flex; gap: 8px; height: 100%; align-items: flex-start; }
+body.side-right .layout { flex-direction: row-reverse; }
+body.side-left .layout { flex-direction: row; }
+body.side-top .layout { flex-direction: column; align-items: center; }
+body.side-bottom .layout { flex-direction: column-reverse; align-items: center; }
+[dir="rtl"] body.side-right .layout { flex-direction: row; }
+[dir="rtl"] body.side-left .layout { flex-direction: row-reverse; }
+
+.toolbar {
+    display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px;
+    background: #0f1f24; border: 1px solid #1f6f78; border-radius: 30px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); box-sizing: border-box; flex: none;
 }
-.dot { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: pulse 1.4s infinite; }
-@keyframes pulse { 50% { opacity: 0.35; } }
-button {
-    -webkit-app-region: no-drag; cursor: pointer;
-    border: 0; border-radius: 14px; height: 26px; padding: 0 12px;
-    background: #fff; color: #b91c1c; font: inherit; font-weight: 600;
+body.side-right .toolbar, body.side-left .toolbar { flex-direction: column; width: 60px; height: 176px; }
+body.side-top .toolbar, body.side-bottom .toolbar { flex-direction: row; height: 60px; width: 176px; }
+.grip { -webkit-app-region: drag; cursor: grab; border-radius: 3px; background: #2b5d63; flex: none; }
+body.side-right .grip, body.side-left .grip { width: 22px; height: 6px; }
+body.side-top .grip, body.side-bottom .grip { width: 6px; height: 22px; }
+
+.tool {
+    -webkit-app-region: no-drag; cursor: pointer; flex: none;
+    width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center;
+    background: #1b3238; color: #e6f2f2; transition: background 0.15s, color 0.15s;
 }
-button:focus-visible { outline: 2px solid #fde68a; outline-offset: 2px; }
+.tool:hover:not(:disabled) { background: #24454c; }
+.tool:disabled { opacity: 0.4; cursor: default; }
+.tool:focus-visible { outline: 2px solid #fde68a; outline-offset: 2px; }
+.mic.on { background: #0d9488; color: #fff; animation: glow 1.4s ease-in-out infinite; }
+@keyframes glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.75); }
+    50% { box-shadow: 0 0 0 7px rgba(45, 212, 191, 0); }
+}
+.pause .icon-paused { display: none; }
+.pause.on { background: #b45309; color: #fff; }
+.pause.on .icon-live { display: none; }
+.pause.on .icon-paused { display: block; }
+.stop { color: #fca5a5; }
+.stop:hover:not(:disabled) { background: #b91c1c; color: #fff; }
+
+.panel { display: flex; flex-direction: column; gap: 8px; width: 290px; flex: none; }
+body.side-bottom .panel { flex-direction: column-reverse; }
+.card {
+    background: #0f1f24; border: 1px solid #1f6f78; border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); box-sizing: border-box;
+}
+.confirm { padding: 12px; height: 96px; }
+.confirm p { margin: 0 0 10px; font-size: 14px; }
+.requests { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+body.side-bottom .requests { flex-direction: column-reverse; }
+.request { position: relative; height: 66px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.who { display: flex; flex-direction: column; min-width: 0; }
+.who strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+.who span { font-size: 12px; opacity: 0.75; }
+.actions { display: flex; gap: 6px; }
+.actions button, .close { -webkit-app-region: no-drag; cursor: pointer; border: 0; border-radius: 9px; font: inherit; font-weight: 600; }
+.actions button { height: 30px; padding: 0 12px; }
+.ok { background: #16a34a; color: #fff; }
+.no { background: #3a2a2a; color: #fecaca; }
+.close {
+    position: absolute; top: 4px; inset-inline-end: 6px; width: 20px; height: 20px; padding: 0;
+    background: transparent; color: #9fb7ba; font-size: 12px; line-height: 20px;
+}
+.close:hover { color: #fff; }

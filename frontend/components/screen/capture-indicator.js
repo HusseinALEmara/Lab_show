@@ -42,6 +42,13 @@
     };
     Object.defineProperty(media, '__labshowWrapped', { value: true });
 
+    // The toolbar's pause: the captured picture is held (its tracks disabled) until resumed.
+    if (typeof api.onCapturePause === 'function') {
+        api.onCapturePause((paused) => {
+            live.forEach((track) => { if (track.kind === 'video') track.enabled = !paused; });
+        });
+    }
+
     if (typeof api.onCaptureStop === 'function') {
         api.onCaptureStop(() => {
             Array.from(live).forEach((track) => track.stop());

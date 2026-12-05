@@ -1,15 +1,92 @@
-// The "your screen is being broadcast" bar: its language follows the app (?lang=en), and its
-// one button asks the main process to stop every capture at once.
+// The floating toolbar: draws what the main process tells it (its screen edge, the
+// microphone, pause, the stop question and the join requests) and reports clicks. Its
+// language follows the app (?lang=en). Names of people are shown as text only.
 (function () {
     'use strict';
     const english = new URLSearchParams(location.search).get('lang') === 'en';
     if (english) {
         document.documentElement.lang = 'en';
         document.documentElement.dir = 'ltr';
-        document.getElementById('label').textContent = 'Your screen is being broadcast';
-        document.getElementById('stop').textContent = 'Stop';
     }
-    document.getElementById('stop').addEventListener('click', () => {
-        if (window.broadcastBar) window.broadcastBar.stop();
-    });
+    const TEXT = english ? {
+        micOn: 'Turn the microphone on', micOff: 'Turn the microphone off', pause: 'Pause the broadcast',
+        resume: 'Resume the broadcast', stop: 'Stop the broadcast', ask: 'Do you really want to stop the broadcast?',
+        yes: 'Stop', no: 'Cancel', asks: 'asks to join', accept: 'Accept', refuse: 'Refuse', hide: 'Hide'
+    } : {
+        micOn: 'تشغيل الميكروفون', micOff: 'إيقاف الميكروفون', pause: 'إيقاف البث مؤقتاً',
+        resume: 'استئناف البث', stop: 'إيقاف البث', ask: 'هل تريد إيقاف البث فعلاً؟',
+        yes: 'موافق', no: 'إلغاء', asks: 'يطلب الانضمام', accept: 'قبول', refuse: 'رفض', hide: 'إخفاء'
+    };
+    const $ = (id) => document.getElementById(id);
+    const api = window.broadcastBar;
+
+    function label(button, text) {
+        button.title = text;
+        button.setAttribute('aria-label', text);
+    }
+
+    $('confirmText').textContent = TEXT.ask;
+    $('confirmYes').textContent = TEXT.yes;
+    $('confirmNo').textContent = TEXT.no;
+    label($('stop'), TEXT.stop);
+
+    function button(className, text, onClick) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = className;
+        item.textContent = text;
+        item.addEventListener('click', onClick);
+        return item;
+    }
+
+    function requestRow(request) {
+        const item = document.createElement('li');
+        item.className = 'request card';
+        const who = document.createElement('div');
+        who.className = 'who';
+        const name = document.createElement('strong');
+        name.textContent = request.name;
+        const asks = document.createElement('span');
+        asks.textContent = TEXT.asks;
+        who.append(name, asks);
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        actions.append(
+            button('ok', TEXT.accept, () => api.decide(request.requestId, true)),
+            button('no', TEXT.refuse, () => api.decide(request.requestId, false))
+        );
+        // Hiding does not answer: the request still waits, then ends by itself.
+        const hide = button('close', '✕', () => api.hide(request.requestId));
+        label(hide, TEXT.hide);
+        item.append(hide, who, actions);
+        return item;
+    }
+
+    function draw(state) {
+        document.body.className = `side-${state.side || 'right'}`;
+        const mic = $('mic');
+        const micOn = Boolean(state.mic && state.mic.on);
+        mic.disabled = !(state.mic && state.mic.available);
+        mic.classList.toggle('on', micOn);
+        label(mic, micOn ? TEXT.micOff : TEXT.micOn);
+        const pause = $('pause');
+        pause.disabled = !state.capturing;
+        pause.classList.toggle('on', Boolean(state.paused));
+        label(pause, state.paused ? TEXT.resume : TEXT.pause);
+        $('stop').disabled = !state.capturing;
+        $('confirm').hidden = !state.confirming;
+        $('requests').replaceChildren(...(state.requests || []).map(requestRow));
+    }
+
+    if (api) {
+        api.onState(draw);
+        $('mic').addEventListener('click', () => api.mic());
+        $('pause').addEventListener('click', () => api.pause());
+        $('stop').addEventListener('click', () => api.askStop(true));
+        $('confirmNo').addEventListener('click', () => api.askStop(false));
+        $('confirmYes').addEventListener('click', () => {
+            api.askStop(false);
+            api.stop();
+        });
+    }
 }());
