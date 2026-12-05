@@ -168,7 +168,7 @@
             // With "ask me first" the owner decides; the answer may take up to two minutes.
             socket.once('join:waiting', () => notify('onStatus', 'mesh.waitingApproval'));
             const joined = await new Promise((resolve) => {
-                socket.timeout(130000).emit('room:join', { key, sealed: sealed.sealed, token, name, protocolVersion: Shared.protocolVersion() },
+                socket.timeout(130000).emit('room:join', { keyHash: sealed.keyHash, sealed: sealed.sealed, token, name, protocolVersion: Shared.protocolVersion() },
                     (error, response) => resolve({ error, response }));
             });
             if (joined.error || !joined.response || !joined.response.ok) {

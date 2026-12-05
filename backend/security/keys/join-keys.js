@@ -91,15 +91,23 @@ function checkJoin(privateKey, keyText, token, sealedText) {
     return crypto.timingSafeEqual(Buffer.from(payload.t), Buffer.from(String(token))) ? 'ok' : 'bad-token';
 }
 
-// The owner's check (founder's design, 2026-12-05): the joiner sends the key it holds with
-// its sealed request. The key is compared with every key made on this device (the keyring);
-// on a match, the request is opened with that key's private half. No match, or a request
-// that does not open, is refused. Returns 'ok', 'bad-key' or 'bad-token'.
-function checkJoinAgainst(keyring, keyText, token, sealedText) {
+// What the joining app sends instead of the key itself: its SHA-256 (base64url). The key is
+// a secret people type; sending it would hand it to whoever runs the link, a fake link made
+// to look like a real lecture included (security review, 2026-12-05). A hash cannot be
+// turned back into the key, and a request sealed for one link does not open another.
+function keyHash(keyText) {
     const key = normalizeKeyText(keyText);
-    const privateKey = key && keyring ? keyring.get(key) : null;
-    if (!privateKey) return 'bad-key';
-    return checkJoin(privateKey, key, token, sealedText);
+    return key ? crypto.createHash('sha256').update(key).digest('base64url') : '';
+}
+
+// The owner's check (founder's design, 2026-12-05): the joiner sends its key's hash with its
+// sealed request. The hash is compared with the hashes of every key made on this device
+// (keyring.find); on a match, the request is opened with that key's private half. No match,
+// or a request that does not open, is refused. Returns 'ok', 'bad-key' or 'bad-token'.
+function checkJoinAgainst(keyring, hash, token, sealedText) {
+    const entry = keyring && typeof hash === 'string' && hash.length === 43 ? keyring.find(hash) : null;
+    if (!entry) return 'bad-key';
+    return checkJoin(entry.privateKey, entry.keyText, token, sealedText);
 }
 
 // A short stable name for a key inside the stores (never shown, never a password).
@@ -172,5 +180,5 @@ function open(privateKey, sealedText) {
 
 module.exports = {
     PREFIX, generateKeyPair, privateKeyObject, publicKeyText, parsePublicKey, normalizeKeyText, seal, open,
-    sealJoin, checkJoin, checkJoinAgainst, keyId
+    sealJoin, checkJoin, checkJoinAgainst, keyHash, keyId
 };

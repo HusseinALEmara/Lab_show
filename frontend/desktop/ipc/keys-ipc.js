@@ -4,7 +4,7 @@
 const { app, ipcMain, safeStorage } = require('electron');
 const { isAppWindow } = require('../start/app-state');
 const { createKeyStore } = require('../config/key-store');
-const { sealJoin } = require('../../../backend/security/keys/join-keys');
+const { sealJoin, keyHash } = require('../../../backend/security/keys/join-keys');
 
 // The private half is protected by Windows (DPAPI) for this Windows user. Where that is
 // not available it is still kept only in the app's own data folder.
@@ -61,7 +61,9 @@ function createKeys({ backendProcess }) {
         // The join request a page sends: sealed here to the key the person typed.
         handle('keys:seal', ({ key, token }) => {
             try {
-                return { ok: true, sealed: sealJoin(String(key || '').slice(0, 200), String(token || '').slice(0, 64)) };
+                const text = String(key || '').slice(0, 200);
+                // The key's hash goes with the request; the key itself never leaves this device.
+                return { ok: true, sealed: sealJoin(text, String(token || '').slice(0, 64)), keyHash: keyHash(text) };
             } catch {
                 return { ok: false, error: 'bad-key-format' };
             }

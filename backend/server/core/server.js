@@ -62,7 +62,7 @@ function createLocalHostNode({
     connectionLimits = {},
     // This device's load (backend/security/device-load.js): when busy, nobody new joins.
     deviceLoad = null,
-    // This device's own broadcast keys: { get(publicKeyText) -> private KeyObject or null }.
+    // This device's own broadcast keys: { find(keyHash) -> { keyText, privateKey } or null }.
     keyring = null
 } = {}) {
     const options = {

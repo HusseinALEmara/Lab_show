@@ -25,9 +25,10 @@
         state.socket.once('join:waiting', () => H.setStatus(el.meshJoinStatus, 'mesh.waitingApproval'));
         return new Promise((resolve, reject) => {
             state.socket.timeout(130000).emit('student:join', {
-                // The key the person holds, and the request sealed to it: the owner's device
-                // matches the key with its own and opens the request with its private half.
-                key,
+                // The hash of the key the person holds (never the key), and the request sealed to
+                // it: the owner's device matches the hash with its own keys and opens the request
+                // with that key's private half.
+                keyHash: sealed.keyHash,
                 sealed: sealed.sealed,
                 title: name,
                 // The link's name is part of a global session's credential: sent exactly.

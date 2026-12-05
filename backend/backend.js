@@ -9,15 +9,16 @@ const { createDeviceLoad } = require('./security/limits/device-load');
 const { createPortMapper } = require('./reach/router/upnp');
 const { createTunnelRace } = require('./reach/tunnel/tunnel-race');
 const { listLinksOnLan } = require('./discovery/asking/link-list');
-const { privateKeyObject, normalizeKeyText } = require('./security/keys/join-keys');
+const { privateKeyObject, normalizeKeyText, keyHash } = require('./security/keys/join-keys');
 
 // This device's own broadcast keys (private halves), sent by the desktop app at start and
 // whenever a key is made or removed. Never sent to a page and never written by the back end.
-const keyring = new Map();
+// Kept by each key's hash: a joiner sends the hash, never the key itself.
+const keyring = new Map(); // keyHash -> { keyText, privateKey }
 function addKey({ publicText, privatePem }) {
     const key = normalizeKeyText(publicText);
     if (!key || typeof privatePem !== 'string') return;
-    try { keyring.set(key, privateKeyObject(privatePem)); } catch { /* not a key */ }
+    try { keyring.set(keyHash(key), { keyText: key, privateKey: privateKeyObject(privatePem) }); } catch { /* not a key */ }
 }
 
 const channel = process.parentPort
@@ -93,7 +94,7 @@ async function start(config) {
     keyring.clear();
     for (const entry of Array.isArray(config.keys) ? config.keys : []) addKey(entry);
     node = createLocalHostNode({
-        keyring: { get: (key) => keyring.get(key) || null },
+        keyring: { find: (hash) => keyring.get(hash) || null },
         hostSecret: config.secret,
         port: config.port || 0,
         extraIceServers: Array.isArray(config.extraIceServers) ? config.extraIceServers : [],
@@ -155,7 +156,7 @@ channel.on(async (message) => {
             addKey(message);
             channel.send({ type: 'reply', id: message.id, result: true });
         } else if (message.type === 'remove-key') {
-            keyring.delete(normalizeKeyText(message.publicText));
+            keyring.delete(keyHash(message.publicText));
             channel.send({ type: 'reply', id: message.id, result: true });
         } else if (message.type === 'list-links') {
             channel.send({ type: 'reply', id: message.id, result: await listLinksOnLan() });

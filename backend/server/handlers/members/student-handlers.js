@@ -29,7 +29,7 @@ function feedIsValid(session, socket, link, key) {
 function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
     const { io, store } = node;
 
-    on(socket, 'student:join', ({ key, sealed, title, username, token, protocolVersion } = {}, callback) => {
+    on(socket, 'student:join', ({ keyHash, sealed, title, username, token, protocolVersion } = {}, callback) => {
         const attempt = guard.guardedJoin(socket, callback, () => {
             const current = store.serialize();
             if (!isSessionCompatible(protocolVersion) || (current && !isCompatible(protocolVersion, current.protocolVersion))) {
@@ -44,7 +44,7 @@ function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
                 if (!nameOk || !secretsMatch(current.relayToken, token)) {
                     return { ok: false, error: current.networkMode === 'global' ? 'global-auth' : 'bad-token' };
                 }
-                if (checkJoinAgainst(node.options.keyring, key, current.relayToken, sealed) !== 'ok') {
+                if (checkJoinAgainst(node.options.keyring, keyHash, current.relayToken, sealed) !== 'ok') {
                     return { ok: false, error: 'bad-key' };
                 }
             }

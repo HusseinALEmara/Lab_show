@@ -13,7 +13,7 @@ const { secretsMatch } = require('../../../common/net-utils');
 function registerRoomViewerHandlers(node, socket, { guard, relay, allowTraffic }) {
     const { io, store, rooms } = node;
 
-    on(socket, 'room:join', ({ key, sealed, token, name, protocolVersion } = {}, callback) => {
+    on(socket, 'room:join', ({ keyHash, sealed, token, name, protocolVersion } = {}, callback) => {
         const attempt = guard.guardedJoin(socket, callback, () => {
             if (!isCompatible(protocolVersion, PROTOCOL_VERSION)) return { ok: false, error: 'incompatible' };
             // A busy device takes nobody new; the refused person learns how many it carries.
@@ -23,7 +23,7 @@ function registerRoomViewerHandlers(node, socket, { guard, relay, allowTraffic }
             if (!secretsMatch(room.token, String(token || ''))) return { ok: false, error: 'bad-token' };
             // The key is matched against the keys made on this device; the request must open
             // with that key's private half.
-            if (checkJoinAgainst(node.options.keyring, key, room.token, sealed) !== 'ok') return { ok: false, error: 'bad-key' };
+            if (checkJoinAgainst(node.options.keyring, keyHash, room.token, sealed) !== 'ok') return { ok: false, error: 'bad-key' };
             const holdsLink = true;
             // Only with no fixed limit (the attendee switch on) does the device's load decide.
             if (holdsLink && room.maxViewers === 0 && !rooms.viewerBySocket(socket.id) && guard.isBusy()) {
