@@ -4,7 +4,6 @@
 const { MESSAGES } = require('../../server/messages/errors');
 const { safeCallback } = require('../../server/messages/socket-helpers');
 const { normalizeCode, isValidCode } = require('./session-fields');
-const { probeCodeOnLan } = require('../../discovery/asking/lan-probe');
 
 function installSessionLifecycle(node, { closePublicPathsIfUnused }) {
     const { io, store } = node;
@@ -88,16 +87,14 @@ function installSessionLifecycle(node, { closePublicPathsIfUnused }) {
         });
     };
 
-    // The person making the link types the code; the device never invents one. It is
-    // still checked against other devices on the LAN so two live links never share it.
+    // The person making the link types the password; the device never invents one. It is
+    // never sent on the network to ask other devices whether they use it: such a question
+    // let anyone on the LAN test guesses without the wrong-password lock (security review,
+    // 2026-12-05). Two links with one password are harmless: each has its own random token.
     node.reserveChosenCode = async (rawCode) => {
         const code = normalizeCode(rawCode);
         if (!isValidCode(code)) return { ok: false, error: 'bad-code' };
-        node.reservingCode = code;
-        const taken = await probeCodeOnLan(code, (port) => { node.ownProbePort = port; });
-        node.ownProbePort = null;
-        node.reservingCode = null;
-        return taken ? { ok: false, error: 'code-taken' } : { ok: true, code };
+        return { ok: true, code };
     };
 }
 

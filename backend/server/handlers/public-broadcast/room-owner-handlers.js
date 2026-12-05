@@ -28,6 +28,7 @@ function registerRoomOwnerHandlers(node, socket, { reach, relay, allowTraffic })
         node.endRoom('replaced');
         const code = reserved.code;
         const { endpoint, reachability, webUrl, direct, fingerprint } = await reach.reachFor(global ? 'global' : 'local');
+        if (!global && reachability === 'tls-unavailable') return fail(callback, 'tls-unavailable');
         if (global && !webUrl && !direct) {
             return fail(callback, reachability === 'tunnel-rate-limited' ? 'tunnel-rate-limited' : 'no-public-address');
         }
@@ -35,7 +36,7 @@ function registerRoomOwnerHandlers(node, socket, { reach, relay, allowTraffic })
         if (global && direct) node.roomRelay = await relay.openRelay();
         const link = buildLink({
             kind: 'room', mode: global ? 'global' : 'local',
-            endpoint: linkEndpoint(endpoint, fingerprint, global), token, webUrl, fingerprint
+            endpoint: linkEndpoint(endpoint, fingerprint), token, webUrl, fingerprint
         });
         const room = rooms.create({
             code, title, networkMode: global ? 'global' : 'local',

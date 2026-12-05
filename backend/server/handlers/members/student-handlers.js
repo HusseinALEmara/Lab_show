@@ -42,8 +42,10 @@ function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
                 }
                 if (normalizeCode(code) !== current.code) return { ok: false, error: 'bad-code' };
             }
-            // The owner's device decodes every shared screen: a busy device takes nobody new.
-            if (!store.findBySocket(socket.id) && guard.isBusy()) {
+            // With the attendee switch on (no fixed limit, maxViewers 0) the device's own load
+            // decides: a busy device takes nobody new. With it off, 30 is the limit and the load
+            // is not judged (founder's order, 2026-12-05).
+            if (current && current.maxViewers === 0 && !store.findBySocket(socket.id) && guard.isBusy()) {
                 return { ok: false, error: 'device-busy', limit: store.countDirectViewers() };
             }
             // Joining always creates a viewer: nobody can claim a role by itself.

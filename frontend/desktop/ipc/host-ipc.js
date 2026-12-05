@@ -34,10 +34,6 @@ function registerHost({ certificatePins, backendProcess }) {
         return (await backendProcess.request('list-links', {}, 3000)) || [];
     });
 
-    ipcMain.handle('find-host', (event, code) => {
-        if (!isAppWindow(event.sender)) return null;
-        return backendProcess.request('find-host', { code: String(code || '') });
-    });
 
     // The optional match-maker (npm run relay). Its address comes from the app's settings,
     // never from a page or a link.

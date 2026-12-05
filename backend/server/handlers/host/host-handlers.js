@@ -62,6 +62,7 @@ function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio 
             if (!global) progress('address');
             const { endpoint, reachability, webUrl, direct, fingerprint } = await reach.reachFor(global ? 'global' : 'local', progress);
             if (cancelled()) return;
+            if (!global && reachability === 'tls-unavailable') return failCreate('tls-unavailable');
 
             // Every link carries its own token. It names the broadcast; the code is typed
             // by the joiner and never travels in the link.
@@ -78,7 +79,7 @@ function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio 
             }
             const globalUrl = buildLink({
                 kind: single ? 'room' : 'send', mode: global ? 'global' : 'local',
-                endpoint: linkEndpoint(endpoint, fingerprint, global), token: relayToken,
+                endpoint: linkEndpoint(endpoint, fingerprint), token: relayToken,
                 username: name, webUrl, fingerprint
             });
 

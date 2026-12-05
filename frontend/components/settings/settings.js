@@ -73,6 +73,30 @@
             notifyBox, element('span', { dataset: { i18n: 'settings.notifications' } })
         ]);
 
+        // The institution's fixed address: its own domain and Cloudflare tunnel token.
+        const instUrl = element('input', {
+            type: 'url', id: 'settingsInstUrl', className: 'title-input ltr', autocomplete: 'off',
+            placeholder: 'https://live.university.edu'
+        });
+        const instToken = element('input', {
+            type: 'password', id: 'settingsInstToken', className: 'title-input ltr', autocomplete: 'off',
+            dataset: { i18nPlaceholder: 'settings.instTokenPh' }
+        });
+        const instSave = element('button', { type: 'button', className: 'btn-secondary small', dataset: { i18n: 'settings.instSave' } });
+        const instClear = element('button', { type: 'button', className: 'btn-ghost small', dataset: { i18n: 'settings.instClear' } });
+        const instStatus = element('p', { className: 'hint', id: 'settingsInstStatus', role: 'status' });
+        const instPort = element('code', { className: 'ltr' }, ['http://localhost:47800']);
+        const instBox = element('div', { className: 'settings-institution' }, [
+            element('span', { className: 'field-label', dataset: { i18n: 'settings.institution' } }),
+            element('label', { className: 'field-label small', htmlFor: 'settingsInstUrl', dataset: { i18n: 'settings.instUrl' } }),
+            instUrl,
+            element('label', { className: 'field-label small', htmlFor: 'settingsInstToken', dataset: { i18n: 'settings.instToken' } }),
+            instToken,
+            element('p', { className: 'hint' }, [element('span', { dataset: { i18n: 'settings.instRoute' } }), ' ', instPort]),
+            element('div', { className: 'settings-actions' }, [instSave, instClear]),
+            instStatus
+        ]);
+
         const close = element('button', { type: 'button', className: 'btn-ghost small', dataset: { i18n: 'settings.close' } });
         const panel = element('div', {
             className: 'settings-panel card', id: 'settingsPanel', role: 'dialog', hidden: true,
@@ -90,7 +114,8 @@
                 applyTheme();
             }),
             notifyRow,
-            notifyHint
+            notifyHint,
+            instBox
         ]);
 
         function setOpen(open) {
@@ -126,6 +151,31 @@
         } else {
             notifyRow.hidden = true;
             notifyHint.hidden = true;
+        }
+
+        function showInstitution(state) {
+            if (!state) return;
+            instUrl.value = state.publicUrl || '';
+            instToken.value = '';
+            instPort.textContent = `http://localhost:${state.port || 47800}`;
+            instStatus.textContent = I18n.t(state.publicUrl ? 'settings.instActive' : 'settings.instNone');
+        }
+        async function saveInstitution(values) {
+            const result = await api.setInstitution(values);
+            if (!result || !result.ok) {
+                instStatus.textContent = I18n.t(`settings.err.${(result && result.error) || 'bad-request'}`);
+                return;
+            }
+            showInstitution(result);
+            instStatus.textContent = I18n.t('settings.instRestarting');
+            setTimeout(() => api.restartApp(), 1200);
+        }
+        if (api && api.getInstitution) {
+            api.getInstitution().then(showInstitution).catch(() => {});
+            instSave.addEventListener('click', () => saveInstitution({ publicUrl: instUrl.value, tunnelToken: instToken.value }));
+            instClear.addEventListener('click', () => saveInstitution({ publicUrl: '', tunnelToken: '' }));
+        } else {
+            instBox.hidden = true;
         }
 
         // The button lives in the top bar, next to the live status; the panel drops below it.

@@ -13,9 +13,7 @@ function createNodeState({ io, store, rooms, options }) {
         hostSocketId: null, // this computer's main window
         roomOwnerSocketId: null, // this computer's window that streams the public broadcast
         hostPreviewOn: false, // the main window watches its own public broadcast
-        reservingCode: null, // a code being checked on the LAN right now
         activeCreate: null, // a link still being made (it can be stopped)
-        ownProbePort: null, // this device's own LAN probe, so it never answers itself
 
         expirationTimer: null,
         warningTimer: null,

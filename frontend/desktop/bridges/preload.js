@@ -15,7 +15,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     onCaptureStop: (callback) => ipcRenderer.on('capture:stop', () => callback()),
     // The local links made on this network (title, device, kind, link), for the join page.
     listLocalLinks: () => ipcRenderer.invoke('links:list-local'),
-    findHostByCode: (code) => ipcRenderer.invoke('find-host', code),
     findGlobalHost: (code, username, relayUrl) =>
         ipcRenderer.invoke('find-global-host', { code, username, relayUrl }),
     setFullScreen: (flag) => ipcRenderer.send('window:fullscreen', flag),
@@ -30,6 +29,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     restoreDisplay: () => ipcRenderer.invoke('display:restore'),
     getSettings: () => ipcRenderer.invoke('settings:get'),
     setSettings: (changes) => ipcRenderer.invoke('settings:set', changes),
+    getInstitution: () => ipcRenderer.invoke('institution:get'),
+    setInstitution: (values) => ipcRenderer.invoke('institution:set', values),
+    restartApp: () => ipcRenderer.invoke('app:restart'),
     onRoomOwnerState: (callback) => ipcRenderer.on('room:owner-state', (_event, state) => callback(state)),
 
     onTrayStopBroadcast: (callback) => ipcRenderer.on('tray:stop-broadcast', () => callback()),

@@ -8,7 +8,6 @@ const { createLocalHostNode } = require('./server/core/server');
 const { createDeviceLoad } = require('./security/limits/device-load');
 const { createPortMapper } = require('./reach/router/upnp');
 const { createTunnelRace } = require('./reach/tunnel/tunnel-race');
-const { findHostByCodeOnLan } = require('./discovery/asking/discovery');
 const { listLinksOnLan } = require('./discovery/asking/link-list');
 
 const channel = process.parentPort
@@ -139,8 +138,6 @@ channel.on(async (message) => {
     try {
         if (message.type === 'start') {
             channel.send({ type: 'ready', info: await start(message.config || {}) });
-        } else if (message.type === 'find-host') {
-            channel.send({ type: 'reply', id: message.id, result: await findHostByCodeOnLan(String(message.code || '')) });
         } else if (message.type === 'list-links') {
             channel.send({ type: 'reply', id: message.id, result: await listLinksOnLan() });
         } else if (message.type === 'stop') {

@@ -106,6 +106,8 @@
         // pinned direct address, the tunnel, the institution's domain) are kept, even when
         // that leaves none.
         if (parsed && parsed.mode === 'global') return targets.filter((url) => /^(https|wss):\/\//i.test(url));
+        // A local link that pins a certificate is never downgraded to plain http either.
+        if (parsed && parsed.fingerprint) return targets.filter((url) => /^(https|wss):\/\//i.test(url));
         return targets;
     }
 

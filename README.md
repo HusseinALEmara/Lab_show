@@ -68,25 +68,34 @@ A plain-HTTP address is never placed in a global link.
 
 ## Security
 
-- The code is the only key to a broadcast. It is never in the link, and it is checked by the
-  broadcasting device. Repeated wrong codes lock that address out for a while.
-- Each link also carries a random token, so a guessed code alone is not enough to join.
+- The broadcast password is the only key to a broadcast. It is never in the link, and it is
+  checked by the broadcasting device. Repeated wrong passwords lock that address out for a
+  while, and many addresses guessing together pause joining to that link for a few minutes.
+  No network message ever asks whether a password is in use.
+- Each link also carries a random token, so a guessed password alone is not enough to join.
+- Every link is encrypted, on the local network too: it points at the device's own TLS port
+  (TLS 1.3) and carries its certificate's fingerprint, and the joining app accepts that
+  certificate only. Nobody on the same Wi-Fi can read the password or the picture.
 - Connections are limited per address and in total. Messages from anyone who has not joined
   are size-limited, and unjoined connections are closed after 20 seconds.
 - The app runs on Electron with sandboxed pages, context isolation and locked Electron fuses.
   The server runs in its own isolated process.
-- Screen capture needs a click inside the app; no page can start a capture by itself.
+- Screen capture needs a click inside the app; no page can start a capture by itself. The
+  pages may use the microphone (never the camera), screen capture, the clipboard and full
+  screen only.
 
 ## Settings (optional)
 
-The app works without any settings. An institution can copy the `.env` file from this
-repository next to the installed `Lab show.exe` and fill in only what it uses:
+The app works without any settings. An institution that wants every global link on its own
+domain opens **Settings > Institution's fixed address** in the app, types the domain address
+and the Cloudflare tunnel token, and chooses **Save and restart**. In the Cloudflare
+dashboard (Zero Trust > Networks > Tunnels) that domain is pointed to `http://localhost:47800`.
+The values are kept in the app's data folder, so updates keep them, and the token is never
+shown again.
 
-- a fixed public address on its own domain (a Cloudflare named tunnel);
-- its own TURN relay and STUN servers;
-- a fixed port, the processor load limit, or switching the free tunnel off.
-
-Each line of `.env` has a short comment explaining it.
+Other options (its own TURN relay and STUN servers, the processor load limit, switching the
+free tunnel off) go in a `.env` file in the same data folder; the `.env` file in this
+repository lists each one with a short comment.
 
 ## Limitations
 

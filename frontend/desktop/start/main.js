@@ -18,6 +18,7 @@ const { createBackendProcess, HOST_SECRET } = require('../backend-process/backen
 const { createNotificationGuard, createFileBackup } = require('../system/notifications');
 const { createCertificatePins } = require('../system/certificate-pins');
 const { createCaptureConsent } = require('../system/capture-consent');
+const { installPagePermissions } = require('../system/page-permissions');
 const { PAGES } = require('../windows/screens/pages');
 const { createAppIcon } = require('../windows/tray/app-icon');
 const { createMainWindow } = require('../windows/screens/main-window');
@@ -105,6 +106,7 @@ app.whenReady().then(async () => {
     notificationGuard.recover().catch(() => {});
     certificatePins.install(session.defaultSession);
     installDisplayMediaHandler(session.defaultSession, captureConsent);
+    installPagePermissions(session.defaultSession);
 
     const info = await backendProcess.start();
     appState.hostInfo = { ...info, hostSecret: HOST_SECRET, iceServers: [{ urls: STUN_URLS }, ...INSTITUTION_TURN] };

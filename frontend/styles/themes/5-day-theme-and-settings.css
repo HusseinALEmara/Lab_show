@@ -66,3 +66,8 @@ body > .settings-fab {
 .settings-segmented { grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
 .settings-toggle { display: flex; align-items: center; gap: 9px; margin-top: 14px; font-size: 0.82rem; cursor: pointer; }
 .settings-toggle input { width: 18px; height: 18px; accent-color: var(--teal); }
+
+/* The institution address in the settings window: a separated block with its own buttons. */
+.settings-institution { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border, rgba(127, 127, 127, 0.25)); }
+.settings-institution .field-label.small { font-size: 0.85em; opacity: 0.85; }
+.settings-actions { display: flex; gap: 8px; flex-wrap: wrap; }

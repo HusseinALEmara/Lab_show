@@ -17,7 +17,8 @@ function registerRoomViewerHandlers(node, socket, { guard, relay, allowTraffic }
             // (Told only to someone holding the right code and link, so it reveals nothing to guessers.)
             const room = rooms.room;
             const holdsLink = Boolean(room && normalizeCode(code) === room.code && secretsMatch(room.token, token));
-            if (holdsLink && !rooms.viewerBySocket(socket.id) && guard.isBusy()) {
+            // Only with no fixed limit (the attendee switch on) does the device's load decide.
+            if (holdsLink && room.maxViewers === 0 && !rooms.viewerBySocket(socket.id) && guard.isBusy()) {
                 return { ok: false, error: 'device-busy', limit: rooms.viewers().length };
             }
             const joined = rooms.join({ code, token, name, socketId: socket.id });

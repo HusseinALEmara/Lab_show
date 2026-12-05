@@ -15,8 +15,8 @@ function hasHttpsTunnel(webUrl) {
 
 // The direct address a link may carry: on a LAN the plain local address; on the
 // internet only the router-mapped TLS address (pinned by its fingerprint), never plain.
-function linkEndpoint(endpoint, fingerprint, global) {
-    if (!global) return endpoint;
+// Every direct address in a link is the pinned TLS one; without a fingerprint, none is written.
+function linkEndpoint(endpoint, fingerprint) {
     return fingerprint ? endpoint : '';
 }
 
@@ -27,9 +27,15 @@ function createPublicReach(node) {
     async function reachFor(networkMode, progress = () => {}) {
         // The link must carry the address of the real connection, not a virtual adapter's.
         await refreshPrimaryIPv4().catch(() => null);
-        const lanEndpoint = `${getLocalIPs()[0] || '127.0.0.1'}:${node.listeningPort}`;
+        // A local link is encrypted too: it points at this device's TLS port and carries its
+        // certificate's fingerprint, so nobody on the same Wi-Fi can read the password or the
+        // picture (security review, 2026-12-05). Without TLS no local link is made at all.
         if (networkMode !== 'global') {
-            return { endpoint: lanEndpoint, reachability: 'lan', webUrl: '', direct: false, fingerprint: '' };
+            if (!node.tlsPort || !node.tlsFingerprint) {
+                return { endpoint: '', reachability: 'tls-unavailable', webUrl: '', direct: false, fingerprint: '' };
+            }
+            const lanEndpoint = `${getLocalIPs()[0] || '127.0.0.1'}:${node.tlsPort}`;
+            return { endpoint: lanEndpoint, reachability: 'lan', webUrl: '', direct: false, fingerprint: node.tlsFingerprint };
         }
         progress('router');
         let routerDone = false;
