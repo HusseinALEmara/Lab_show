@@ -39,6 +39,8 @@ function createSessionStore({ now = Date.now } = {}) {
         if (!session) return null;
         return {
             code: session.code,
+            key: session.key,
+            requireApproval: session.requireApproval,
             title: session.title,
             networkMode: session.networkMode,
             username: session.username,
@@ -77,8 +79,9 @@ function createSessionStore({ now = Date.now } = {}) {
     }
 
     function create({
-        code, title, durationMinutes, networkMode, username, relayToken, globalUrl, protocolVersion, reachability = 'lan',
-        publicReach = false, maxViewers = MAX_VIEWERS_DEFAULT, broadcastMode = 'many', publicMaxViewers = 0
+        code, key = '', title, durationMinutes, networkMode, username, relayToken, globalUrl, protocolVersion, reachability = 'lan',
+        publicReach = false, maxViewers = MAX_VIEWERS_DEFAULT, broadcastMode = 'many', publicMaxViewers = 0,
+        requireApproval = false
     }) {
         const duration = normalizeDurationMinutes(durationMinutes);
         // 0 means no fixed limit: only this device's own load decides (backend/security/device-load.js).
@@ -89,6 +92,9 @@ function createSessionStore({ now = Date.now } = {}) {
         const publicLimit = Number(publicMaxViewers) === 0 ? 0 : Math.min(Math.max(Number(publicMaxViewers) || MAX_VIEWERS_DEFAULT, 1), 1000);
         session = {
             code: normalizeCode(code),
+            key: typeof key === 'string' ? key : '',
+            // The owner accepts or refuses each person who joins (the "ask me first" switch).
+            requireApproval: requireApproval === true,
             title: normalizeTitle(title, 'جلسة البث'),
             networkMode: networkMode === 'global' ? 'global' : 'local',
             username: typeof username === 'string' ? username.trim() : '',
@@ -200,13 +206,13 @@ function createSessionStore({ now = Date.now } = {}) {
     }
 
     // A member who shares the screen serves that broadcast from its own device. Its
-    // feed is the link and code of that device's broadcast; only the session's owner
+    // feed is the link and key of that device's broadcast; only the session's owner
     // receives it, and connects there to watch.
     function setFeed(studentId, feed) {
         const student = get(studentId);
         if (!student) return false;
-        student.feed = feed && typeof feed.link === 'string' && typeof feed.code === 'string'
-            ? { link: feed.link, code: feed.code } : null;
+        student.feed = feed && typeof feed.link === 'string' && typeof feed.key === 'string'
+            ? { link: feed.link, key: feed.key } : null;
         return true;
     }
 
@@ -214,7 +220,7 @@ function createSessionStore({ now = Date.now } = {}) {
         if (!session) return [];
         return Array.from(session.students.values())
             .filter((student) => student.feed)
-            .map((student) => ({ studentId: student.id, link: student.feed.link, code: student.feed.code }));
+            .map((student) => ({ studentId: student.id, link: student.feed.link, key: student.feed.key }));
     }
 
     function markPaused(studentId, isPaused) {

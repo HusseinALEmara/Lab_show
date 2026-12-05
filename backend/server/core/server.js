@@ -25,6 +25,7 @@ const { isLoopbackAddress, secretsMatch, isOnLocalSubnet, getLocalIPs, refreshPr
 const { MESSAGES } = require('../messages/errors');
 const { createHttpApp } = require('../web/http-app');
 const { createNodeState } = require('./node-state');
+const { createJoinApprovals } = require('../../sessions/links/join-approvals');
 const { createTlsDoor } = require('../encryption/tls-door');
 const { createJoinGuard } = require('../handlers/members/join-guard');
 const { createSessionAudio } = require('../handlers/host/session-audio');
@@ -60,15 +61,21 @@ function createLocalHostNode({
     joinLimits = {},
     connectionLimits = {},
     // This device's load (backend/security/device-load.js): when busy, nobody new joins.
-    deviceLoad = null
+    deviceLoad = null,
+    // This device's own broadcast keys: { get(publicKeyText) -> private KeyObject or null }.
+    keyring = null
 } = {}) {
     const options = {
         hostSecret, resolvePublicEndpoint, releasePublicEndpoint, resolveWebUrl, releaseWebUrl,
-        preferWebUrl, extraIceServers
+        preferWebUrl, extraIceServers, keyring
     };
     const connections = createConnectionGuard(connectionLimits);
     const { httpServer, io } = createHttpApp({ connections });
     const node = createNodeState({ io, store: createSessionStore(), rooms: createRoomStore(), options });
+    // Join requests waiting for the link owner ("ask me first"): shown in its main window.
+    node.approvals = createJoinApprovals({
+        notify: (event, payload) => { if (node.hostSocketId) io.to(node.hostSocketId).emit(event, payload); }
+    });
 
     const trafficLimiter = createTrafficLimiter();
     const allowTraffic = trafficLimiter.allow;

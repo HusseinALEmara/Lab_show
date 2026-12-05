@@ -17,7 +17,7 @@ const LINK_LIMITS = { maxFailures: 100, windowMs: 10 * 60_000, lockMs: 5 * 60_00
 const WHOLE_LINK = 'all';
 
 // Only a wrong secret counts as a guess; a full session or an old app version is not an attack.
-const GUESSABLE = new Set(['bad-code', 'bad-token', 'global-auth']);
+const GUESSABLE = new Set(['bad-code', 'bad-key', 'bad-token', 'global-auth']);
 
 function createJoinGuard(node, { connections, joinAttempts, deviceLoad, linkAttempts = createAttemptLimiter(LINK_LIMITS) }) {
     // Applied to each new socket once.
@@ -29,7 +29,7 @@ function createJoinGuard(node, { connections, joinAttempts, deviceLoad, linkAtte
             socket.disconnect(true);
         });
         const joinDeadline = setTimeout(() => {
-            if (socket.connected && !node.isMember(socket)) socket.disconnect(true);
+            if (socket.connected && !node.isMember(socket) && !node.isAwaitingApproval(socket)) socket.disconnect(true);
         }, connections.limits.joinDeadlineMs);
         joinDeadline.unref?.();
         socket.once('disconnect', () => clearTimeout(joinDeadline));

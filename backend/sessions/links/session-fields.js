@@ -15,6 +15,16 @@ function generateSessionCode(length = 12) {
     return code;
 }
 
+// The internal name of a link made with a key: derived from the key, not random and not
+// a password (the key is checked by its private half, see security/keys/join-keys.js).
+function codeForKey(keyText) {
+    const crypto = require('node:crypto');
+    const digest = crypto.createHash('sha256').update(String(keyText)).digest();
+    let code = '';
+    for (let i = 0; i < 12; i++) code += CODE_ALPHABET[digest[i] % CODE_ALPHABET.length];
+    return code;
+}
+
 function isValidCode(value) {
     return CODE_PATTERN.test(normalizeCode(value));
 }
@@ -36,6 +46,7 @@ function normalizeDurationMinutes(value) {
 }
 
 module.exports = {
+    codeForKey,
     MAX_TITLE_LENGTH,
     MAX_DURATION_MINUTES: 480,
     CODE_PATTERN,

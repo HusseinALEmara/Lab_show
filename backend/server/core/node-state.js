@@ -42,6 +42,9 @@ function createNodeState({ io, store, rooms, options }) {
     // A socket is a member once it is this device's own window or has joined something.
     node.isMember = (socket) => socket.id === node.hostSocketId || socket.id === node.roomOwnerSocketId ||
         Boolean(store.findBySocket(socket.id)) || Boolean(rooms.viewerBySocket(socket.id));
+    // Someone whose key was right and who now waits for the owner's answer: not yet a member,
+    // but not dropped by the sign-in deadline either.
+    node.isAwaitingApproval = (socket) => Boolean(node.approvals && node.approvals.has(socket.id));
 
     return node;
 }

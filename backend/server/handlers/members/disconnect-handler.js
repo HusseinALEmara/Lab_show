@@ -8,6 +8,7 @@ function registerDisconnectHandler(node, socket, { trafficLimiter }) {
 
     on(socket, 'disconnect', () => {
         trafficLimiter.forget(socket.id);
+        if (node.approvals) node.approvals.dropSocket(socket.id);
         if (socket.id === node.hostSocketId) {
             node.hostSocketId = null;
             // A session whose owner is gone cannot be joined or managed: end it instead

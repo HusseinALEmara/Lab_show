@@ -4,7 +4,7 @@
 const { on, fail, safeCallback, isMediaChunk } = require('../../messages/socket-helpers');
 const { OWNER_ID } = require('../../../sessions/public-broadcast/room-store');
 const { buildLink } = require('../../../shared/links');
-const { generateSessionCode } = require('../../../sessions/links/session-fields');
+const { generateSessionCode, codeForKey } = require('../../../sessions/links/session-fields');
 const { linkEndpoint } = require('../../../reach/public-reach');
 
 function registerRoomOwnerHandlers(node, socket, { reach, relay, allowTraffic }) {
@@ -17,16 +17,17 @@ function registerRoomOwnerHandlers(node, socket, { reach, relay, allowTraffic })
         safeCallback(callback, { ok: true });
     });
 
-    // A broadcast of its own: its code, its reach (LAN, or direct TLS and tunnel), its token.
+    // A broadcast of its own: its key, its reach (LAN, or direct TLS and tunnel), its token.
     // A member who shares its screen in a session opens one of these as its feed.
     on(socket, 'room:create', async (payload, callback) => {
         if (!node.isRoomOwner(socket)) return fail(callback, 'host-only');
-        const { code: requestedCode, title, networkMode, durationMinutes, ownerName, maxViewers } = payload || {};
+        const { key: requestedKey, title, networkMode, durationMinutes, ownerName, maxViewers } = payload || {};
         const global = networkMode === 'global';
-        const reserved = await node.reserveChosenCode(requestedCode);
+        const reserved = await node.reserveKey(requestedKey);
         if (!reserved.ok) return fail(callback, reserved.error);
         node.endRoom('replaced');
-        const code = reserved.code;
+        // Its own internal name: a session of this device made with the same key is another link.
+        const code = codeForKey(`${reserved.key}|own`);
         const { endpoint, reachability, webUrl, direct, fingerprint } = await reach.reachFor(global ? 'global' : 'local');
         if (!global && reachability === 'tls-unavailable') return fail(callback, 'tls-unavailable');
         if (global && !webUrl && !direct) {
@@ -39,7 +40,7 @@ function registerRoomOwnerHandlers(node, socket, { reach, relay, allowTraffic })
             endpoint: linkEndpoint(endpoint, fingerprint), token, webUrl, fingerprint
         });
         const room = rooms.create({
-            code, title, networkMode: global ? 'global' : 'local',
+            code, key: reserved.key, title, networkMode: global ? 'global' : 'local',
             token, link, reachability, durationMinutes, ownerName, maxViewers
         });
         node.scheduleRoomTimer(room);
@@ -70,7 +71,8 @@ function registerRoomOwnerHandlers(node, socket, { reach, relay, allowTraffic })
                 endpoint, token: session.relayToken, username: session.username, webUrl, fingerprint
             });
             room = rooms.create({
-                code: session.code, title: session.title, networkMode: session.networkMode,
+                code: session.code, key: session.key, requireApproval: session.requireApproval,
+                title: session.title, networkMode: session.networkMode,
                 token: session.relayToken, link, reachability: session.reachability,
                 durationMinutes: session.durationMinutes,
                 ownerName: session.username || 'Host',

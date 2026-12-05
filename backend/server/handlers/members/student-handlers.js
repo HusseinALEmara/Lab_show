@@ -5,18 +5,19 @@
 // own device, and only this session's owner is told where (see handleFeed below).
 const { on, fail, safeCallback } = require('../../messages/socket-helpers');
 const { isCompatible, isSessionCompatible } = require('../../../shared/protocol');
-const { parseLink, connectTargets, CODE_PATTERN } = require('../../../shared/links');
-const { normalizeCode } = require('../../../sessions/links/session-fields');
+const { parseLink, connectTargets } = require('../../../shared/links');
+const { normalizeTitle } = require('../../../sessions/links/session-fields');
+const { normalizeKeyText, checkJoin } = require('../../../security/keys/join-keys');
 const {
     secretsMatch, isOnLocalSubnet, isLoopbackAddress, stripIpv6Prefix, getLocalIPs
 } = require('../../../common/net-utils');
 
 // A feed must point at the member's own device: on a LAN its own address (or this
 // device's when both run here), on the internet an encrypted address only.
-function feedIsValid(session, socket, link, code) {
+function feedIsValid(session, socket, link, key) {
     const parsed = parseLink(link);
     if (!parsed || parsed.kind !== 'room' || parsed.mode !== session.networkMode) return false;
-    if (!CODE_PATTERN.test(String(code || ''))) return false;
+    if (typeof key !== 'string' || normalizeKeyText(key) !== key) return false;
     if (session.networkMode === 'global') return connectTargets(parsed).length > 0;
     const from = stripIpv6Prefix(socket.handshake.address);
     return Boolean(parsed.host) && (parsed.host === from ||
@@ -26,21 +27,25 @@ function feedIsValid(session, socket, link, code) {
 function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
     const { io, store } = node;
 
-    on(socket, 'student:join', ({ code, title, username, token, protocolVersion } = {}, callback) => {
+    on(socket, 'student:join', ({ sealed, title, username, token, protocolVersion } = {}, callback) => {
         const attempt = guard.guardedJoin(socket, callback, () => {
             const current = store.serialize();
             if (!isSessionCompatible(protocolVersion) || (current && !isCompatible(protocolVersion, current.protocolVersion))) {
                 return { ok: false, error: 'incompatible' };
             }
-            // Every session link carries a random token (local ones too); the code is
-            // typed by the joiner and never travels in the link. Both are required.
+            // Every session link carries a token (local ones too); the key is typed by the
+            // joiner and never travels in the link. The request is sealed to the key: it must
+            // open with this device's private half and name the link's key.
             if (current) {
                 const nameOk = current.networkMode !== 'global'
                     || !current.username || String(username || '').trim() === current.username;
                 if (!nameOk || !secretsMatch(current.relayToken, token)) {
                     return { ok: false, error: current.networkMode === 'global' ? 'global-auth' : 'bad-token' };
                 }
-                if (normalizeCode(code) !== current.code) return { ok: false, error: 'bad-code' };
+                const privateKey = node.options.keyring && node.options.keyring.get(current.key);
+                if (!privateKey || checkJoin(privateKey, current.key, current.relayToken, sealed) !== 'ok') {
+                    return { ok: false, error: 'bad-key' };
+                }
             }
             // With the attendee switch on (no fixed limit, maxViewers 0) the device's own load
             // decides: a busy device takes nobody new. With it off, 30 is the limit and the load
@@ -49,14 +54,40 @@ function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
                 return { ok: false, error: 'device-busy', limit: store.countDirectViewers() };
             }
             // Joining always creates a viewer: nobody can claim a role by itself.
-            const joined = store.join({ code: normalizeCode(code), title, socketId: socket.id, role: 'viewer' });
-            if (!joined.ok) return { ok: false, error: joined.reason === 'session-full' ? 'session-full' : 'bad-code' };
+            if (!current) return { ok: false, error: 'no-session' };
+            // "Ask me first": the right key is not enough; the owner accepts or refuses.
+            if (current.requireApproval && !store.findBySocket(socket.id)) return { ok: true, pending: true };
+            const joined = store.join({ code: current.code, title, socketId: socket.id, role: 'viewer' });
+            if (!joined.ok) return { ok: false, error: joined.reason === 'session-full' ? 'session-full' : 'bad-key' };
             return { ok: true, result: joined };
         });
         // The guard already answered a locked visitor or the attempt that locked it.
         if (!attempt || attempt.ok === undefined) return;
         if (!attempt.ok) return guard.refuse(callback, attempt);
-        const joined = attempt.result;
+        if (attempt.pending) return waitForOwner(title, callback);
+        welcome(attempt.result, callback);
+    });
+
+    // The owner decides; the person waits on this same connection.
+    function waitForOwner(title, callback) {
+        const requestId = node.approvals.request({
+            socketId: socket.id,
+            name: normalizeTitle(title, 'Guest'),
+            kind: 'session',
+            decide: (accepted, reason) => {
+                if (!accepted) return fail(callback, reason === 'timeout' ? 'join-timeout' : 'join-refused');
+                const current = store.serialize();
+                if (!current || !socket.connected) return fail(callback, 'no-session');
+                const joined = store.join({ code: current.code, title, socketId: socket.id, role: 'viewer' });
+                if (!joined.ok) return fail(callback, joined.reason === 'session-full' ? 'session-full' : 'no-session');
+                welcome(joined, callback);
+            }
+        });
+        if (!requestId) return fail(callback, 'too-many-requests');
+        socket.emit('join:waiting');
+    }
+
+    function welcome(joined, callback) {
         node.emitState();
         const session = store.serialize();
         safeCallback(callback, {
@@ -71,7 +102,7 @@ function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
             directViewers: store.countDirectViewers(),
             relayCount: store.countRelays()
         });
-    });
+    }
 
     on(socket, 'student:start', () => {
         const student = store.findBySocket(socket.id);
@@ -90,12 +121,12 @@ function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
 
     // The member's device now serves its screen: the link and code of that broadcast go
     // to this session's owner only, who connects there to watch it.
-    on(socket, 'student:feed', ({ link, code } = {}, callback) => {
+    on(socket, 'student:feed', ({ link, key } = {}, callback) => {
         const student = store.findBySocket(socket.id);
         const session = store.serialize();
         if (!student || !session) return fail(callback, 'not-in-session');
-        if (!student.isSharing || !feedIsValid(session, socket, link, code)) return fail(callback, 'bad-feed');
-        store.setFeed(student.id, { link, code });
+        if (!student.isSharing || !feedIsValid(session, socket, link, key)) return fail(callback, 'bad-feed');
+        store.setFeed(student.id, { link, key });
         node.emitFeed(student.id);
         safeCallback(callback, { ok: true });
     });

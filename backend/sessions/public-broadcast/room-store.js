@@ -57,6 +57,8 @@ function createRoomStore({ now = Date.now } = {}) {
         if (!room) return null;
         return {
             code: room.code,
+            key: room.key,
+            requireApproval: room.requireApproval,
             title: room.title,
             networkMode: room.networkMode,
             token: room.token,
@@ -74,7 +76,7 @@ function createRoomStore({ now = Date.now } = {}) {
     }
 
     function create({
-        code, title, networkMode, token, link = '', reachability = 'lan', durationMinutes, ownerName,
+        code, key = '', requireApproval = false, title, networkMode, token, link = '', reachability = 'lan', durationMinutes, ownerName,
         maxViewers = MAX_VIEWERS
     }) {
         const duration = normalizeDurationMinutes(durationMinutes);
@@ -82,6 +84,8 @@ function createRoomStore({ now = Date.now } = {}) {
         const viewerLimit = Number(maxViewers) === 0 ? 0 : Math.min(Math.max(Number(maxViewers) || MAX_VIEWERS, 1), 2000);
         room = {
             code: normalizeCode(code),
+            key: typeof key === 'string' ? key : '',
+            requireApproval: requireApproval === true,
             maxViewers: viewerLimit,
             title: normalizeTitle(title, 'Lab show'),
             networkMode: networkMode === 'global' ? 'global' : 'local',

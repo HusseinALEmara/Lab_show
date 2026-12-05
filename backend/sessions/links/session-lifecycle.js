@@ -3,7 +3,8 @@
 // relay, router port and tunnel go with it).
 const { MESSAGES } = require('../../server/messages/errors');
 const { safeCallback } = require('../../server/messages/socket-helpers');
-const { normalizeCode, isValidCode } = require('./session-fields');
+const { normalizeCode, isValidCode, codeForKey } = require('./session-fields');
+const { normalizeKeyText } = require('../../security/keys/join-keys');
 
 function installSessionLifecycle(node, { closePublicPathsIfUnused }) {
     const { io, store } = node;
@@ -40,6 +41,7 @@ function installSessionLifecycle(node, { closePublicPathsIfUnused }) {
         for (const student of current.students) {
             node.sendToStudent(student.id, 'session:ended', { reason, message });
         }
+        if (node.approvals) node.approvals.clear();
         store.clear();
         // The public broadcast is the same session viewed another way: ending one
         // ends the other, so no stale broadcast survives its code.
@@ -87,14 +89,14 @@ function installSessionLifecycle(node, { closePublicPathsIfUnused }) {
         });
     };
 
-    // The person making the link types the password; the device never invents one. It is
-    // never sent on the network to ask other devices whether they use it: such a question
-    // let anyone on the LAN test guesses without the wrong-password lock (security review,
-    // 2026-12-05). Two links with one password are harmless: each has its own random token.
-    node.reserveChosenCode = async (rawCode) => {
-        const code = normalizeCode(rawCode);
-        if (!isValidCode(code)) return { ok: false, error: 'bad-code' };
-        return { ok: true, code };
+    // A link is made with one of this device's own keys (its public half is what people
+    // type to join). Only a key whose private half this device holds can be used.
+    node.reserveKey = async (rawKey) => {
+        const key = normalizeKeyText(rawKey);
+        if (!key) return { ok: false, error: 'bad-key-format' };
+        const keyring = node.options.keyring;
+        if (!keyring || !keyring.get(key)) return { ok: false, error: 'no-key' };
+        return { ok: true, key, code: codeForKey(key) };
     };
 }
 

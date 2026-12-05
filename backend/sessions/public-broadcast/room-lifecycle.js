@@ -36,6 +36,7 @@ function installRoomLifecycle(node, { closeRelay, closePublicPathsIfUnused }) {
     node.endRoom = (reason) => {
         node.hostPreviewOn = false;
         if (!rooms.room) return;
+        if (node.approvals) node.approvals.clear('room');
         if (node.roomTimer) clearTimeout(node.roomTimer);
         node.roomTimer = null;
         for (const viewer of rooms.viewers()) {
