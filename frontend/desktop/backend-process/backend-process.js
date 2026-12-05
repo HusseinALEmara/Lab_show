@@ -5,7 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { utilityProcess } = require('electron');
 const { APP_ROOT, WORK_DIR } = require('../config/data-folder');
-const { INSTITUTION_TURN, cloudflaredPath, DIRECTORY_URL } = require('../config/network-settings');
+const { INSTITUTION_TURN, cloudflaredPath, DIRECTORY_URL, NOSTR_RELAYS } = require('../config/network-settings');
 
 // Proves a socket belongs to this computer's own Lab show windows (see backend node-state.js).
 const HOST_SECRET = crypto.randomBytes(32).toString('hex');
@@ -29,6 +29,7 @@ function createBackendProcess({ isQuitting, getKeys = () => [] }) {
             extraIceServers: INSTITUTION_TURN,
             workDir: WORK_DIR,
             directoryUrl: DIRECTORY_URL,
+            nostrRelays: NOSTR_RELAYS.length ? NOSTR_RELAYS : undefined,
             keys: getKeys()
         };
     }

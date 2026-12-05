@@ -1,7 +1,7 @@
-// The links directory's rules, shared by the public directory (a Cloudflare Worker,
-// worker.mjs) and an institution's own (directory-server.js): which entries are accepted,
-// who may remove them, and the list everyone reads, newest first.
-// Only the WebCrypto API is used, so the same file runs in Node and in a Worker.
+// The rules of an institution's own links directory (directory-server.js): which entries
+// are accepted, who may remove them, and the list everyone reads, newest first. (Without
+// one, global links are broadcast over the public Nostr network: nostr-directory.js.)
+// Only the WebCrypto API is used.
 //
 // An entry is a global Lab show link with its title, published and signed by the device
 // that made it (its Ed25519 publisher key). Nobody can publish in another device's name,

@@ -10,6 +10,7 @@ const { createPortMapper } = require('./reach/router/upnp');
 const { createTunnelRace } = require('./reach/tunnel/tunnel-race');
 const { listLinksOnLan } = require('./discovery/asking/link-list');
 const { createDirectoryClient } = require('./directory/directory-client');
+const { createNostrDirectory } = require('./directory/nostr-directory');
 const { privateKeyObject, normalizeKeyText, keyHash } = require('./security/keys/join-keys');
 
 // This device's own broadcast keys (private halves), sent by the desktop app at start and
@@ -95,8 +96,12 @@ async function start(config) {
 
     keyring.clear();
     for (const entry of Array.isArray(config.keys) ? config.keys : []) addKey(entry);
-    // The links directory: the public one, or the institution's (LABSHOW_DIRECTORY_URL).
-    directory = createDirectoryClient({ url: config.directoryUrl || '', dir: config.workDir ? path.join(config.workDir, 'directory') : null });
+    // Global links are told to everyone: over the public Nostr network, or through the
+    // institution's own directory when its address is set (LABSHOW_DIRECTORY_URL).
+    const directoryDir = config.workDir ? path.join(config.workDir, 'directory') : null;
+    directory = config.directoryUrl
+        ? createDirectoryClient({ url: config.directoryUrl, dir: directoryDir })
+        : createNostrDirectory({ relays: Array.isArray(config.nostrRelays) ? config.nostrRelays : undefined, dir: directoryDir });
     node = createLocalHostNode({
         keyring: { find: (hash) => keyring.get(hash) || null },
         directory: directory.enabled ? directory : null,

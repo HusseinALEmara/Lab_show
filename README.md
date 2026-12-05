@@ -26,8 +26,8 @@ closes and replaces it.
 2. **Share the link and give a key.** The host makes keys in **Settings > API keys** and
    gives one privately to the people who may join. The link never contains a key.
 3. **Join.** Participants paste the link, type the key and their name, and choose Join.
-   **Available links** lists the links of the local network and the global links used
-   before; **Saved keys** keeps the keys they were given. Each item has a copy button and an
+   **Available links** lists the links of the local network and every global link that is
+   live anywhere, newest first; **Saved keys** keeps the keys they were given. Each item has a copy button and an
    arrow that puts it straight into its field.
 4. **Broadcast.** Sharing starts as soon as the link is created or joined: there is no extra
    start button and no system pop-up. A floating toolbar (microphone, pause, stop) stays on
@@ -71,6 +71,17 @@ Without any setup, a global link is made in this order, always encrypted:
 An institution can use its own domain instead (see the settings below). Nothing public stays
 open after the last global broadcast ends: the router port is closed and the tunnel stops.
 A plain-HTTP address is never placed in a global link.
+
+## How global links reach everyone
+
+Local links are told on the local network. Global links are told to every Lab show app in
+the world over the public **Nostr** network: a set of free public relays, with no account
+and no server of ours. Each global link is sent, signed with its device's own key, to
+several relays at once, carries its end time, and is removed when it ends; every app reads
+them back, newest first, and checks every signature itself. Only the link and its title are
+told: joining still needs a key, which the owner gives privately. An institution can use
+its own directory instead (`LABSHOW_DIRECTORY_URL` in `.env`, served by
+`backend/directory/directory-server.js`).
 
 ## Security
 
@@ -117,6 +128,7 @@ the free tunnel off. The `.env` file in this repository lists each one with a sh
 - **Global link time.** A direct link is ready in seconds when the router supports UPnP. A
   free quick tunnel can take from about ten seconds to over a minute, depending on how fast
   its new address appears in DNS.
+- **Global links are public.** Their titles are told to everyone; only the key opens them.
 - **The free tunnel is a third-party service.** It needs no account but comes with no
   guarantee. Institutions that need reliability should use their own domain.
 - **Capacity depends on the broadcasting device.** Each sender serves its own viewers, so a
