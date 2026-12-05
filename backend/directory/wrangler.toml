@@ -1,0 +1,13 @@
+# The public Lab show links directory on Cloudflare Workers (free plan).
+# Deploy: npx wrangler deploy   (from this folder, signed in with `npx wrangler login`)
+name = "labshow-directory"
+main = "worker.mjs"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "LINKS"
+class_name = "LinksDirectory"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LinksDirectory"]

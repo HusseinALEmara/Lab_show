@@ -59,8 +59,15 @@
         el.meshJoinKey.focus();
     };
 
+    // The global tab: every global link of the links directory, newest first, then the global
+    // links this person used or saved (which the directory may no longer list).
     async function showGlobalLinks() {
-        const links = (H.api.savedLinks ? await H.api.savedLinks() : []) || [];
+        const [listed, saved] = await Promise.all([
+            H.api.directoryLinks ? H.api.directoryLinks() : [],
+            H.api.savedLinks ? H.api.savedLinks() : []
+        ]);
+        const seen = new Set((listed || []).map((entry) => entry.link));
+        const links = [...(listed || []), ...(saved || []).filter((entry) => !seen.has(entry.link))];
         el.globalLinksList.replaceChildren(...links.map((entry) => {
             const li = document.createElement('li');
             li.className = 'local-link-item';
@@ -70,10 +77,11 @@
             const text = document.createElement('code');
             text.className = 'local-link-text ltr';
             text.textContent = entry.link;
-            li.append(title, H.itemButtons(entry.link, () => H.useLink(entry.link), async () => {
+            const remove = entry.id ? async () => {
                 await H.api.removeSavedLink(entry.id);
                 showGlobalLinks();
-            }), text);
+            } : null;
+            li.append(title, H.itemButtons(entry.link, () => H.useLink(entry.link), remove), text);
             return li;
         }));
         el.globalLinksEmpty.hidden = links.length > 0;

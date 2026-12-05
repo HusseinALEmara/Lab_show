@@ -41,6 +41,7 @@ function installSessionLifecycle(node, { closePublicPathsIfUnused }) {
             node.sendToStudent(student.id, 'session:ended', { reason, message });
         }
         if (node.approvals) node.approvals.clear();
+        if (current.networkMode === 'global' && node.options.directory) node.options.directory.remove(current.globalUrl).catch(() => {});
         store.clear();
         // The public broadcast is the same session viewed another way: ending one
         // ends the other, so no stale broadcast survives its code.

@@ -31,4 +31,10 @@ function cloudflaredPath() {
     return candidates.find((file) => { try { return fs.statSync(file).isFile(); } catch { return false; } }) || exe;
 }
 
-module.exports = { STUN_URLS, INSTITUTION_TURN, cloudflaredPath };
+// The links directory every global link is listed in: the public one, or an institution's
+// own (LABSHOW_DIRECTORY_URL in .env). The public address is set once it is deployed
+// (backend/directory/wrangler.toml); until then only the institution's directory is used.
+const PUBLIC_DIRECTORY_URL = '';
+const DIRECTORY_URL = String(process.env.LABSHOW_DIRECTORY_URL || PUBLIC_DIRECTORY_URL).trim();
+
+module.exports = { STUN_URLS, INSTITUTION_TURN, cloudflaredPath, DIRECTORY_URL };

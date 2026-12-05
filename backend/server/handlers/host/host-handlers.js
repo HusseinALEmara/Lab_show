@@ -98,6 +98,13 @@ function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio 
                 return;
             }
             node.scheduleSessionTimers(session);
+            // A global link is listed in the links directory for everyone (joining still needs
+            // a key). Members' own broadcasts are never listed: only the link owner sees them.
+            if (global && session.publicReach && node.options.directory) {
+                node.options.directory.publish({
+                    link: globalUrl, title, kind: single ? 'room' : 'send', expiresAt: session.expiresAt || undefined
+                }).catch(() => {});
+            }
 
             // A single public broadcast is the same session viewed another way: its room is
             // made now so a shared link works at once. It reuses this code, token and limit.

@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     onCaptureStop: (callback) => ipcRenderer.on('capture:stop', () => callback()),
     // The local links made on this network (title, device, kind, link), for the join page.
     listLocalLinks: () => ipcRenderer.invoke('links:list-local'),
+    directoryLinks: () => ipcRenderer.invoke('links:directory'),
     findGlobalHost: (code, username, relayUrl) =>
         ipcRenderer.invoke('find-global-host', { code, username, relayUrl }),
     setFullScreen: (flag) => ipcRenderer.send('window:fullscreen', flag),

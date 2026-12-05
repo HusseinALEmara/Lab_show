@@ -33,6 +33,11 @@ function registerHost({ certificatePins, backendProcess }) {
         if (!isAppWindow(event.sender)) return [];
         return (await backendProcess.request('list-links', {}, 3000)) || [];
     });
+    // The global links of the links directory, newest first.
+    ipcMain.handle('links:directory', async (event) => {
+        if (!isAppWindow(event.sender)) return [];
+        return (await backendProcess.request('list-directory', {}, 10000)) || [];
+    });
 
 
     // The optional match-maker (npm run relay). Its address comes from the app's settings,

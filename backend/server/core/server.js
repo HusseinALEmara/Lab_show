@@ -63,11 +63,13 @@ function createLocalHostNode({
     // This device's load (backend/security/device-load.js): when busy, nobody new joins.
     deviceLoad = null,
     // This device's own broadcast keys: { find(keyHash) -> { keyText, privateKey } or null }.
-    keyring = null
+    keyring = null,
+    // The links directory (backend/directory/directory-client.js); null: links are not listed.
+    directory = null
 } = {}) {
     const options = {
         hostSecret, resolvePublicEndpoint, releasePublicEndpoint, resolveWebUrl, releaseWebUrl,
-        preferWebUrl, extraIceServers, keyring
+        preferWebUrl, extraIceServers, keyring, directory
     };
     const connections = createConnectionGuard(connectionLimits);
     const { httpServer, io } = createHttpApp({ connections });

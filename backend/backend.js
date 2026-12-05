@@ -9,6 +9,7 @@ const { createDeviceLoad } = require('./security/limits/device-load');
 const { createPortMapper } = require('./reach/router/upnp');
 const { createTunnelRace } = require('./reach/tunnel/tunnel-race');
 const { listLinksOnLan } = require('./discovery/asking/link-list');
+const { createDirectoryClient } = require('./directory/directory-client');
 const { privateKeyObject, normalizeKeyText, keyHash } = require('./security/keys/join-keys');
 
 // This device's own broadcast keys (private halves), sent by the desktop app at start and
@@ -26,6 +27,7 @@ const channel = process.parentPort
     : { send: (message) => process.send && process.send(message), on: (fn) => process.on('message', fn) };
 
 let node = null;
+let directory = null;
 let mapper = null;
 let tunnel = null;
 let tunnelPort = 0;
@@ -93,8 +95,11 @@ async function start(config) {
 
     keyring.clear();
     for (const entry of Array.isArray(config.keys) ? config.keys : []) addKey(entry);
+    // The links directory: the public one, or the institution's (LABSHOW_DIRECTORY_URL).
+    directory = createDirectoryClient({ url: config.directoryUrl || '', dir: config.workDir ? path.join(config.workDir, 'directory') : null });
     node = createLocalHostNode({
         keyring: { find: (hash) => keyring.get(hash) || null },
+        directory: directory.enabled ? directory : null,
         hostSecret: config.secret,
         port: config.port || 0,
         extraIceServers: Array.isArray(config.extraIceServers) ? config.extraIceServers : [],
@@ -158,6 +163,8 @@ channel.on(async (message) => {
         } else if (message.type === 'remove-key') {
             keyring.delete(keyHash(message.publicText));
             channel.send({ type: 'reply', id: message.id, result: true });
+        } else if (message.type === 'list-directory') {
+            channel.send({ type: 'reply', id: message.id, result: directory ? await directory.list() : [] });
         } else if (message.type === 'list-links') {
             channel.send({ type: 'reply', id: message.id, result: await listLinksOnLan() });
         } else if (message.type === 'stop') {
