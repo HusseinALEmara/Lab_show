@@ -69,8 +69,7 @@ async function start(config) {
     }
 
     // One long first attempt: a quick tunnel that registered but whose name is slow to
-    // appear in DNS used to be killed at 45 s and restarted from zero (115 s measured on
-    // 2026-12-02); letting it finish is faster.
+    // appear in DNS used to be killed at 45 s and restarted from zero (115 s measured); letting it finish is faster.
     function ensureTunnel(port, startTimeoutMs = 100000) {
         if (config.tunnelOff) return Promise.resolve(null);
         // A tunnel that exited after a successful start has no URL; never hand out

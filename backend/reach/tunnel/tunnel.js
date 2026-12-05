@@ -17,8 +17,7 @@ const https = require('node:https');
 const QUICK_URL = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/;
 const REGISTERED = /Registered tunnel connection|Connection [0-9a-f-]+ registered/i;
 // Cloudflare refuses new quick tunnels for a while after many from one network
-// ("quick tunnel provisioning failed with status 429", seen on 2026-12-02 after a day of
-// tests). Retrying only extends the refusal, so it is reported at once and not retried.
+// ("quick tunnel provisioning failed with status 429", seen after many tests in one day). Retrying only extends the refusal, so it is reported at once and not retried.
 const RATE_LIMITED = /status 429|too many requests/i;
 
 // cloudflared prints a quick tunnel's address before its name exists in DNS; a resolver
@@ -60,8 +59,7 @@ async function waitForDns(hostname, {
 // Is the new tunnel name answering, asked WITHOUT a DNS question for that name? Any
 // question about the name asked in the first seconds after cloudflared registers is
 // answered "not there", and that answer is remembered for about a minute - by DNS
-// resolvers ("no such name") and by Cloudflare's own edge (status 530). Measured on
-// 2026-12-02: asking at once made links take 60-73 s; waiting 5 s first, then asking the
+// resolvers ("no such name") and by Cloudflare's own edge (status 530). Measured: asking at once made links take 60-73 s; waiting 5 s first, then asking the
 // edge directly (its address comes from the stable name trycloudflare.com; the new name
 // goes in the TLS server name and the Host header), gave links in 11-14 s. Only when the
 // edge cannot be reached this way does the DNS check run instead.
@@ -130,7 +128,7 @@ function createTunnel({
         // read argv. cloudflared accepts TUNNEL_TOKEN from the environment.
         return named
             ? ['tunnel', '--no-autoupdate', 'run']
-            // HTTP/2 over TCP 443: measured on 2026-12-02, the default QUIC (UDP) connection
+            // HTTP/2 over TCP 443: measured, the default QUIC (UDP) connection
             // dropped and never came back on a flaky network, while HTTP/2 registered every time;
             // it is also what passes firewalls that block UDP.
             : ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', `http://127.0.0.1:${localPort}`];

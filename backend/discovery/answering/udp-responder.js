@@ -1,6 +1,6 @@
 // The LAN answering machine: other Lab show devices ask on UDP which local links exist,
 // for the join page's list. Nothing else is answered: no question names a password, so
-// the network cannot be used to test password guesses (security review, 2026-12-05).
+// the network cannot be used to test password guesses.
 // Each address gets only a few answers.
 const dgram = require('node:dgram');
 const { LIST_QUESTION, localLinkAnswer } = require('../asking/link-list');

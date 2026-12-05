@@ -1,6 +1,6 @@
 // Rate limit for the local-network discovery port (UDP 41234). A device on the network could
 // otherwise ask "is code X here?" for every possible code in seconds (10,000 guesses took
-// 1.1 s in the review of 2026-12-01) and learn the code that joiners type. With 20 questions
+// 1.1 s in a review) and learn the code that joiners type. With 20 questions
 // per 10 seconds per address, the 1,000,000 six-digit codes take about six days.
 const DEFAULTS = { maxPerWindow: 20, windowMs: 10_000, maxEntries: 4096 };
 

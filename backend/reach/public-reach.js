@@ -29,7 +29,7 @@ function createPublicReach(node) {
         await refreshPrimaryIPv4().catch(() => null);
         // A local link is encrypted too: it points at this device's TLS port and carries its
         // certificate's fingerprint, so nobody on the same Wi-Fi can read the password or the
-        // picture (security review, 2026-12-05). Without TLS no local link is made at all.
+        // picture. Without TLS no local link is made at all.
         if (networkMode !== 'global') {
             if (!node.tlsPort || !node.tlsFingerprint) {
                 return { endpoint: '', reachability: 'tls-unavailable', webUrl: '', direct: false, fingerprint: '' };

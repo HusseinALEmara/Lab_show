@@ -59,7 +59,7 @@
         el.btnFloatingMic.title = label;
         el.btnFloatingMic.setAttribute('aria-label', label);
         // The floating toolbar shows the same microphone.
-        if (H.api && H.api.setMicState) H.api.setMicState({ available: sessionIsActive(), on });
+        if (H.api && H.api.setMicState) H.api.setMicState({ available: sessionIsActive(), on, lang: H.I18n.lang });
     };
 
     function stopSessionMic() {

@@ -3,7 +3,7 @@
 // shown the name they typed with accept and refuse, and they wait. Answering is not
 // required: a request nobody answers is refused after 45 seconds. After each refusal the
 // same address waits before asking again: 10 s, then 15 s, 30 s, 1 min, then twice as long
-// each time (founder's order, 2026-12-05). Accepting clears it; a request whose sender
+// each time. Accepting clears it; a request whose sender
 // leaves is dropped without a wait.
 const DEFAULT_TIMEOUT_MS = 45_000;
 const MAX_PENDING = 50;

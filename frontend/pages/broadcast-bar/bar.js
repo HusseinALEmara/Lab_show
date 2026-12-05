@@ -3,20 +3,29 @@
 // language follows the app (?lang=en). Names of people are shown as text only.
 (function () {
     'use strict';
-    const english = new URLSearchParams(location.search).get('lang') === 'en';
-    if (english) {
-        document.documentElement.lang = 'en';
-        document.documentElement.dir = 'ltr';
-    }
-    const TEXT = english ? {
-        micOn: 'Turn the microphone on', micOff: 'Turn the microphone off', pause: 'Pause the broadcast',
-        resume: 'Resume the broadcast', stop: 'Stop the broadcast', ask: 'Do you really want to stop the broadcast?',
-        yes: 'Stop', no: 'Cancel', asks: 'asks to join', accept: 'Accept', refuse: 'Refuse', hide: 'Hide'
-    } : {
-        micOn: 'تشغيل الميكروفون', micOff: 'إيقاف الميكروفون', pause: 'إيقاف البث مؤقتاً',
-        resume: 'استئناف البث', stop: 'إيقاف البث', ask: 'هل تريد إيقاف البث فعلاً؟',
-        yes: 'موافق', no: 'إلغاء', asks: 'يطلب الانضمام', accept: 'قبول', refuse: 'رفض', hide: 'إخفاء'
+    const TEXTS = {
+        en: {
+            micOn: 'Turn the microphone on', micOff: 'Turn the microphone off', pause: 'Pause the broadcast',
+            resume: 'Resume the broadcast', stop: 'Stop the broadcast', ask: 'Do you really want to stop the broadcast?',
+            yes: 'Stop', no: 'Cancel', asks: 'asks to join', accept: 'Accept', refuse: 'Refuse', hide: 'Hide'
+        },
+        ar: {
+            micOn: 'تشغيل الميكروفون', micOff: 'إيقاف الميكروفون', pause: 'إيقاف البث مؤقتاً',
+            resume: 'استئناف البث', stop: 'إيقاف البث', ask: 'هل تريد إيقاف البث فعلاً؟',
+            yes: 'موافق', no: 'إلغاء', asks: 'يطلب الانضمام', accept: 'قبول', refuse: 'رفض', hide: 'إخفاء'
+        }
     };
+    // The language chosen in the app (sent with each state); the page address gives the first one.
+    let TEXT = TEXTS[new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'ar'];
+    function setLanguage(lang) {
+        const code = lang === 'en' ? 'en' : 'ar';
+        TEXT = TEXTS[code];
+        document.documentElement.lang = code;
+        document.documentElement.dir = code === 'en' ? 'ltr' : 'rtl';
+        document.getElementById('confirmText').textContent = TEXT.ask;
+        document.getElementById('confirmYes').textContent = TEXT.yes;
+        document.getElementById('confirmNo').textContent = TEXT.no;
+    }
     const $ = (id) => document.getElementById(id);
     const api = window.broadcastBar;
 
@@ -25,10 +34,7 @@
         button.setAttribute('aria-label', text);
     }
 
-    $('confirmText').textContent = TEXT.ask;
-    $('confirmYes').textContent = TEXT.yes;
-    $('confirmNo').textContent = TEXT.no;
-    label($('stop'), TEXT.stop);
+    setLanguage(document.documentElement.lang === 'en' || TEXT === TEXTS.en ? 'en' : 'ar');
 
     function button(className, text, onClick) {
         const item = document.createElement('button');
@@ -63,6 +69,8 @@
     }
 
     function draw(state) {
+        if (state.lang) setLanguage(state.lang);
+        label($('stop'), TEXT.stop);
         document.body.className = `side-${state.side || 'right'}`;
         const mic = $('mic');
         const micOn = Boolean(state.mic && state.mic.on);

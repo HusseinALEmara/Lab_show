@@ -34,6 +34,8 @@ function createBroadcastBar({ captureConsent, onChange }) {
     let paused = false;
     let confirming = false;
     let mic = { available: false, on: false };
+    // The toolbar speaks the language chosen in the app (told with the microphone's state).
+    let lang = appLanguage();
     const requests = new Map(); // requestId -> { requestId, name, kind }
     const hidden = new Set();   // requests the owner hid (they still wait, then end by themselves)
 
@@ -66,7 +68,7 @@ function createBroadcastBar({ captureConsent, onChange }) {
         if (!bar || bar.isDestroyed() || !loaded) return;
         bar.setBounds(layout());
         bar.webContents.send('bar:state', {
-            side, paused, confirming, mic, capturing: captureConsent.anyActive, requests: visibleRequests()
+            side, paused, confirming, mic, lang, capturing: captureConsent.anyActive, requests: visibleRequests()
         });
     }
 
@@ -112,7 +114,7 @@ function createBroadcastBar({ captureConsent, onChange }) {
     }
 
     // Made once when the app starts and kept hidden: a new window of this kind took 25-60 s
-    // to load on Windows (measured 2026-12-05), so a request shown in a fresh one came late.
+    // to load on Windows, so a request shown in a fresh one came late.
     function prepare() {
         if (!bar || bar.isDestroyed()) create();
     }
@@ -143,6 +145,7 @@ function createBroadcastBar({ captureConsent, onChange }) {
         ipcMain.on('toolbar:mic-state', (event, state = {}) => {
             if (!isAppWindow(event.sender)) return;
             mic = { available: Boolean(state.available), on: Boolean(state.on) };
+            if (state.lang === 'ar' || state.lang === 'en') lang = state.lang;
             send();
         });
         ipcMain.on('approval:show', (event, request) => {

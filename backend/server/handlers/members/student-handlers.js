@@ -50,7 +50,7 @@ function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
             }
             // With the attendee switch on (no fixed limit, maxViewers 0) the device's own load
             // decides: a busy device takes nobody new. With it off, 30 is the limit and the load
-            // is not judged (founder's order, 2026-12-05).
+            // is not judged.
             if (current && current.maxViewers === 0 && !store.findBySocket(socket.id) && guard.isBusy()) {
                 return { ok: false, error: 'device-busy', limit: store.countDirectViewers() };
             }

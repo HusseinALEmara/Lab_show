@@ -2,7 +2,7 @@
 // here only what the pages really use is allowed, and only for the app's own pages: the
 // microphone (never the camera), screen capture (which also needs a click, see
 // capture-consent.js), copying a link to the clipboard and full screen. Everything else
-// (camera, location, notifications, MIDI, USB ...) is refused (security review, 2026-12-05).
+// (camera, location, notifications, MIDI, USB ...) is refused.
 const ALLOWED = new Set(['media', 'display-capture', 'clipboard-sanitized-write', 'fullscreen']);
 
 function isAppPage(url) {

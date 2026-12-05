@@ -1,5 +1,4 @@
-// Broadcast keys: what a person types to join instead of a password (founder's design,
-// 2026-12-05). Each copy of the app can make key pairs (X25519). The private half never
+// Broadcast keys: what a person types to join instead of a password. Each copy of the app can make key pairs (X25519). The private half never
 // leaves the device that made it; the public half is the "key" given to people, as text
 // such as LSK1-....
 //
@@ -93,14 +92,14 @@ function checkJoin(privateKey, keyText, token, sealedText) {
 
 // What the joining app sends instead of the key itself: its SHA-256 (base64url). The key is
 // a secret people type; sending it would hand it to whoever runs the link, a fake link made
-// to look like a real lecture included (security review, 2026-12-05). A hash cannot be
+// to look like a real lecture included. A hash cannot be
 // turned back into the key, and a request sealed for one link does not open another.
 function keyHash(keyText) {
     const key = normalizeKeyText(keyText);
     return key ? crypto.createHash('sha256').update(key).digest('base64url') : '';
 }
 
-// The owner's check (founder's design, 2026-12-05): the joiner sends its key's hash with its
+// The owner's check: the joiner sends its key's hash with its
 // sealed request. The hash is compared with the hashes of every key made on this device
 // (keyring.find); on a match, the request is opened with that key's private half. No match,
 // or a request that does not open, is refused. Returns 'ok', 'bad-key' or 'bad-token'.

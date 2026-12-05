@@ -3,7 +3,7 @@
 //    within the deadline (no 4 MB messages, no idle sockets held open);
 //  - wrong codes and tokens are counted per address and lock that address for a while,
 //    and counted for the link as a whole: many addresses guessing together (a botnet)
-//    pause new joins to this device for a few minutes (security review, 2026-12-05);
+//    pause new joins to this device for a few minutes;
 //  - when this device is too busy (processor or memory at the limit), nobody new joins.
 const { clientAddress } = require('../../../common/net-utils');
 const { fail, safeCallback } = require('../../messages/socket-helpers');

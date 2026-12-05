@@ -1,5 +1,5 @@
 // A faster free tunnel: Cloudflare sometimes takes about a minute before it routes a new
-// quick-tunnel name (measured on 2026-12-02: 15 s in most runs, 60-75 s in some). When the
+// quick-tunnel name (measured: 15 s in most runs, 60-75 s in some). When the
 // first tunnel is not ready after 20 s, a second one with a fresh name starts beside it;
 // whichever is ready first is used and the other is stopped at once. An institution's
 // named tunnel (its own domain) is never raced.

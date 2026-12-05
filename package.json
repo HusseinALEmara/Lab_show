@@ -2,19 +2,14 @@
   "name": "lab-show",
   "productName": "Lab show",
   "version": "3.2.0",
-  "description": "Screen sharing for classrooms and labs: each device serves its own broadcast, on the local network or across the internet, encrypted.",
+  "description": "Free, encrypted screen sharing for classrooms, labs and meetings, on the local network or across the internet. No account, no central server.",
   "author": "Lab show",
   "main": "frontend/desktop/start/main.js",
   "scripts": {
     "start": "electron .",
-    "preview": "node backend/tools/dev/preview-server.js",
-    "relay": "node backend/tools/dev/global-relay.js",
-    "e2e": "node backend/tests/e2e/run-e2e.js",
-    "test": "node --test --test-concurrency=1 \"backend/tests/unit/**/*.test.js\" \"backend/tests/integration/**/*.test.js\"",
     "check": "node backend/tools/dev/check-syntax.js",
     "prebuild": "node backend/tools/build/build-icon.js",
-    "build": "electron-builder --win",
-    "test:electron": "electron backend/tests/electron/pinning-check.js"
+    "build": "electron-builder --win"
   },
   "build": {
     "appId": "com.labshow.desktop",
@@ -101,5 +96,17 @@
   },
   "overrides": {
     "ws": "$ws"
-  }
+  },
+  "keywords": [
+    "screen-sharing",
+    "classroom",
+    "education",
+    "remote-teaching",
+    "webrtc",
+    "electron",
+    "lan",
+    "e2e-encryption",
+    "nostr",
+    "arabic"
+  ]
 }

@@ -4,7 +4,7 @@
 // refused with a clear message instead of slowing down everyone already watching.
 // Memory is judged by what is still available, not by the share in use: Windows laptops
 // commonly run at 80-90% in use with over a gigabyte still available (85.7% in use and
-// 1.1 GB available measured on the founder's 8 GB laptop, 2026-12-02), and a share limit
+// 1.1 GB available measured on an 8 GB laptop), and a share limit
 // refused every viewer there while one more viewer needs only a few megabytes.
 const os = require('node:os');
 

@@ -46,7 +46,7 @@ function isOnLocalSubnet(address) {
 
 // The address of the connection this computer really uses (the one with the default route).
 // A computer with VirtualBox, VMware, Hyper-V or a VPN lists virtual adapters too, often
-// first; a link built on one of those (192.168.56.1 here on 2026-12-02) reaches nobody.
+// first; a link built on one of those (192.168.56.1 here) reaches nobody.
 // The system's own routing answers it: a UDP socket "connected" to a public address
 // picks the outgoing interface without sending any packet.
 let primaryIPv4 = null;

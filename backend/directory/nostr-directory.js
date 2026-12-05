@@ -1,5 +1,5 @@
 // Global links broadcast to everyone over the public Nostr network, the way local links are
-// told on the local network (founder's order, 2026-12-05): no server of our own, no account.
+// told on the local network: no server of our own, no account.
 // Each global link this device makes is sent, signed with this device's own Nostr key, to
 // several public relays at once; every app reads them back, newest first. The broadcast key
 // is never sent: joining still needs it, given privately by the link owner.

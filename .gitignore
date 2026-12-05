@@ -1,6 +1,6 @@
 # What GitHub receives: the app itself (frontend/, backend/), package.json and its lock,
 # README.md, the settings template .env, and the release workflow that builds the
-# installer. Everything else stays on the developer's computer (founder's order, 2026-12-02).
+# installer. Everything else stays on the developer's computer.
 
 # Installed packages and build output
 /node_modules/
@@ -26,7 +26,7 @@ config.local.*
 /backend/tools/dev/*
 !/backend/tools/dev/check-syntax.js
 
-# Claude, editor and system files
+# Editor and system files
 /.claude/
 .vscode/
 .idea/
@@ -48,3 +48,7 @@ coverage/
 *.temp
 *.pid
 *.seed
+
+# The installer is built and published from the developer computer
+/.github/
+/backend/tools/build/windows-install-test.ps1
