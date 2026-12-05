@@ -38,7 +38,8 @@
 
 /* ---------- Settings: a toolbar button in the top bar, its panel drops below ---------- */
 .settings-fab {
-    flex: 0 0 auto; width: var(--btn-height); height: var(--btn-height);
+    /* 30% larger than the other bar buttons. */
+    flex: 0 0 auto; width: calc(var(--btn-height) * 1.3); height: calc(var(--btn-height) * 1.3);
     display: grid; place-items: center;
     border-radius: 10px; border: 1px solid var(--border);
     background: var(--panel); color: var(--text); cursor: pointer;

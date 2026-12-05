@@ -33,6 +33,11 @@ function installRoomLifecycle(node, { closeRelay, closePublicPathsIfUnused }) {
         node.roomTimer.unref?.();
     };
 
+    // While a stopped broadcast's link waits its five minutes, its room stays: the picture
+    // stops, the people watching may leave, and starting again reaches those still there.
+    node.holdsClosingRoom = () => Boolean(rooms.room && store.session && store.session.closingUntil &&
+        store.session.code === rooms.room.code);
+
     node.endRoom = (reason) => {
         node.hostPreviewOn = false;
         if (!rooms.room) return;
@@ -46,6 +51,7 @@ function installRoomLifecycle(node, { closeRelay, closePublicPathsIfUnused }) {
                 socket.leave('room');
             }
         }
+        node.roomHeld = false;
         rooms.clear();
         closeRelay(node.roomRelay);
         node.roomRelay = null;

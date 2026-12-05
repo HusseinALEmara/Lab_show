@@ -4,17 +4,18 @@ const path = require('node:path');
 const { BrowserWindow, screen } = require('electron');
 const { appState, sendToRenderer } = require('../../start/app-state');
 const { shouldQuitOnWindowClose } = require('../../config/app-lifecycle');
-const { isOwnPageUrl, guardNavigation, fittedWindowSize, appWebPreferences } = require('./pages');
+const { guardNavigation, fittedWindowSize, appWebPreferences } = require('./pages');
 
-// The floating player: small, frameless, always on top, in the lower corner.
+// The floating broadcast: small (16:9), frameless and transparent around its soft
+// corners, always on top, in the lower corner. Its page is drawn by the main window.
 function floatingWindowOptions() {
     const { width, height } = screen.getPrimaryDisplay().workAreaSize;
-    const fw = Math.min(480, Math.max(260, Math.round(width * 0.3)));
-    const fh = Math.min(300, Math.max(160, Math.round(height * 0.26)));
+    const fw = Math.min(480, Math.max(300, Math.round(width * 0.28)));
+    const fh = Math.round(fw * 9 / 16);
     return {
         width: fw, height: fh, x: width - fw - 20, y: height - fh - 20,
-        minWidth: 260, minHeight: 160,
-        frame: false, alwaysOnTop: true, skipTaskbar: true, resizable: true, backgroundColor: '#000000',
+        frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
+        alwaysOnTop: true, skipTaskbar: true, resizable: false, maximizable: false, fullscreenable: false,
         webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
     };
 }
@@ -34,15 +35,18 @@ function createMainWindow({ icon, quitApplication }) {
     guardNavigation(win);
 
     win.webContents.setWindowOpenHandler(({ frameName, url }) => (
-        frameName === 'FloatingPlayer' && isOwnPageUrl(url)
+        frameName === 'FloatingPlayer' && url === 'about:blank'
             ? { action: 'allow', overrideBrowserWindowOptions: floatingWindowOptions() }
             : { action: 'deny' }
     ));
     win.webContents.on('did-create-window', (child, details) => {
         if (details.frameName !== 'FloatingPlayer') return;
         appState.floatingWindow = child;
+        // Kept out of every screen capture, like the app itself.
         child.setContentProtection(true);
         child.setAlwaysOnTop(true, 'screen-saver');
+        guardNavigation(child);
+        child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
         child.on('closed', () => {
             appState.floatingWindow = null;
             if (!appState.isQuitting) sendToRenderer('floating:closed');

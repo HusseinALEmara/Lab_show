@@ -7,7 +7,8 @@ const { Server } = require('socket.io');
 const { renderJoinPage } = require('./join-page');
 const { clientAddress } = require('../../common/net-utils');
 
-function createHttpApp({ connections }) {
+// isLive(token): whether a link with this token is this device's current, running link.
+function createHttpApp({ connections, isLive = () => false }) {
     const app = express();
     app.get('/j', (request, response) => {
         const page = renderJoinPage(request.query.c);
@@ -15,6 +16,12 @@ function createHttpApp({ connections }) {
         response.send(page.html);
     });
     app.get('/health', (request, response) => response.json({ ok: true }));
+    // Asked before a global link is shown in anyone's list, so links that ended are left
+    // out. The token is already public in the listed link; nothing else is told.
+    app.get('/live', (request, response) => {
+        response.set('Cache-Control', 'no-store');
+        response.json({ live: Boolean(isLive(String(request.query.t || '').slice(0, 64))) });
+    });
     const httpServer = http.createServer(app);
 
     // Cross-site requests are refused except in development.

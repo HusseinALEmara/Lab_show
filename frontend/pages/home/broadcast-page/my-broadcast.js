@@ -64,6 +64,7 @@
 
     // The picture this device is sharing now (for the live page), or null.
     H.myBroadcastStream = () => (feed ? feed.stream : null);
+    H.holdMyBroadcastAudio = (held) => { if (feed && feed.holdAudio) feed.holdAudio(held); };
 
     // Stops sharing: the broadcast on this device ends and the owner is told.
     H.stopMyBroadcast = () => {

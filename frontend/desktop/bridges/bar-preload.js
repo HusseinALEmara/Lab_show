@@ -9,5 +9,7 @@ contextBridge.exposeInMainWorld('broadcastBar', {
     askStop: (open) => ipcRenderer.send('bar:confirm', open === true),
     stop: () => ipcRenderer.send('capture:stop-all'),
     decide: (requestId, accept) => ipcRenderer.send('bar:decide', { requestId, accept: accept === true }),
-    hide: (requestId) => ipcRenderer.send('bar:hide-request', requestId)
+    hide: (requestId) => ipcRenderer.send('bar:hide-request', requestId),
+    // Dragging: the pointer's place on the screen; the main process moves the window.
+    drag: (phase, x, y) => ipcRenderer.send('bar:drag', { phase: String(phase), x: Number(x), y: Number(y) })
 });

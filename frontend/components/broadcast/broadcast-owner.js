@@ -185,7 +185,7 @@
                     return;
                 }
                 created = true;
-                if (fromSession) notify('onStatus', 'mesh.linkCreated', 'ok');
+                if (fromSession) notify('onStatus', 'room.live', 'ok');
                 notify('onParticipants', reply.room.participants);
                 notify('onComments', reply.room.comments);
                 notify('onCreated', reply.room);
@@ -279,6 +279,11 @@
             }
         }
 
+        // The toolbar's pause also holds the voice: the microphone stays open, nothing is sent.
+        function holdAudio(held) {
+            if (micGain) micGain.gain.value = held ? 0 : (micOn ? 1 : 0);
+        }
+
         // The main window's own preview: the same encoded picture viewers get, no second capture.
         function setSelfPreview(on) {
             if (!socket || ended) return false;
@@ -319,7 +324,7 @@
         }
 
         return {
-            start, setMic, setSelfPreview, sendComment, end,
+            start, setMic, holdAudio, setSelfPreview, sendComment, end,
             role: 'owner',
             get active() { return Boolean(socket) && !ended; },
             get micOn() { return micOn; },

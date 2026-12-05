@@ -10,6 +10,9 @@ const { USERNAME_PATTERN } = require('../../../relay/match-making/global-relay')
 const { isAllowedControlKey } = require('../../../security/key-control/keyboard-controls');
 const { linkEndpoint } = require('../../../reach/public-reach');
 
+// How long a stopped broadcast's link stays open so the people watching can leave.
+const CLOSE_GRACE_MS = 5 * 60_000;
+
 function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio }) {
     const { store, rooms } = node;
 
@@ -100,11 +103,7 @@ function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio 
             node.scheduleSessionTimers(session);
             // A global link is listed in the links directory for everyone (joining still needs
             // a key). Members' own broadcasts are never listed: only the link owner sees them.
-            if (global && session.publicReach && node.options.directory) {
-                node.options.directory.publish({
-                    link: globalUrl, title, kind: single ? 'room' : 'send', expiresAt: session.expiresAt || undefined
-                }).catch(() => {});
-            }
+            node.listLink(session);
 
             // A single public broadcast is the same session viewed another way: its room is
             // made now so a shared link works at once. It reuses this code, token and limit.
@@ -158,6 +157,42 @@ function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio 
         if (rooms.room && store.session && rooms.room.code === store.session.code) rooms.setRequireApproval(enabled === true);
         node.emitState();
         safeCallback(callback, { ok: true, requireApproval: enabled === true });
+    });
+
+    // The owner stopped the broadcast: the link takes nobody new, is no longer listed, and
+    // ends after five minutes so the people still watching can leave; whoever is left then
+    // is disconnected. Starting again within the five minutes cancels it.
+    on(socket, 'host:wind-down', (payload, callback) => {
+        if (!node.isHost(socket)) return fail(callback, 'host-only');
+        const session = store.serialize();
+        if (!session) return fail(callback, 'no-session');
+        const grace = node.options.closeGraceMs || CLOSE_GRACE_MS;
+        const until = Date.now() + grace;
+        store.setClosing(until);
+        node.approvals.clear();
+        if (node.closingTimer) clearTimeout(node.closingTimer);
+        node.closingTimer = setTimeout(() => {
+            node.closingTimer = null;
+            node.endSession('closed', MESSAGES['link-closed']);
+        }, grace);
+        node.closingTimer.unref?.();
+        node.unlistLink(session);
+        for (const student of session.students) node.sendToStudent(student.id, 'session:closing', { until });
+        node.emitRoom('session:closing', { until });
+        node.emitState();
+        safeCallback(callback, { ok: true, until });
+    });
+
+    on(socket, 'host:resume', (payload, callback) => {
+        if (!node.isHost(socket)) return fail(callback, 'host-only');
+        const session = store.serialize();
+        if (!session) return fail(callback, 'no-session');
+        if (node.closingTimer) clearTimeout(node.closingTimer);
+        node.closingTimer = null;
+        store.setClosing(0);
+        node.listLink(store.serialize());
+        node.emitState();
+        safeCallback(callback, { ok: true });
     });
 
     // The owner's answer to a join request ("ask me first").

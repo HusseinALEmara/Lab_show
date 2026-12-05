@@ -98,7 +98,7 @@
             const socket = state.socket;
             state.sessionMicSender = H.WsMedia.createAudioSender({
                 track: state.sessionMicStream.getAudioTracks()[0],
-                send: (meta, data) => { if (socket && socket.connected) socket.emit(audioEvent, meta, data); },
+                send: (meta, data) => { if (socket && socket.connected && !state.audioHeld) socket.emit(audioEvent, meta, data); },
                 isBacklogged: H.WsMedia.backlogOf(socket, 40)
             });
             state.sessionMicOn = true;
@@ -119,6 +119,13 @@
 
     H.bindSessionTools = () => {
         el.btnFloatingMic.addEventListener('click', toggleFloatingMic);
+        // The toolbar's pause holds every voice this device sends, without closing the microphone.
+        window.addEventListener('labshow:hold-audio', (event) => {
+            const held = Boolean(event.detail && event.detail.held);
+            state.audioHeld = held;
+            if (H.RoomInline) H.RoomInline.holdAudio(held);
+            if (H.holdMyBroadcastAudio) H.holdMyBroadcastAudio(held);
+        });
         if (H.api && H.api.onToolbarAction) {
             H.api.onToolbarAction((action) => { if (action === 'mic' && sessionIsActive()) toggleFloatingMic(); });
         }

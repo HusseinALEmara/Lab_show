@@ -72,13 +72,43 @@ function createBroadcastBar({ captureConsent, onChange }) {
         });
     }
 
+    // After a drag: snap to the nearest edge, keeping the place along it.
+    function snap() {
+        if (!bar || bar.isDestroyed()) return;
+        const area = screen.getPrimaryDisplay().workArea;
+        const b = bar.getBounds();
+        const cx = b.x + b.width / 2;
+        const cy = b.y + b.height / 2;
+        const distances = { left: cx - area.x, right: area.x + area.width - cx, top: cy - area.y, bottom: area.y + area.height - cy };
+        side = Object.entries(distances).sort((a, b2) => a[1] - b2[1])[0][0];
+        along = side === 'left' || side === 'right' ? (cy - area.y) / area.height : (cx - area.x) / area.width;
+        along = Math.max(0, Math.min(1, along));
+        send();
+    }
+
+    // The page reports the pointer while the strip is dragged; the window follows it.
+    let drag = null;
+    function onDrag({ phase, x, y }) {
+        if (!bar || bar.isDestroyed() || !Number.isFinite(x) || !Number.isFinite(y)) return;
+        if (phase === 'start') {
+            const b = bar.getBounds();
+            drag = { x, y, bx: b.x, by: b.y };
+        } else if (phase === 'move' && drag) {
+            bar.setPosition(Math.round(drag.bx + x - drag.x), Math.round(drag.by + y - drag.y));
+        } else if (phase === 'end' && drag) {
+            drag = null;
+            snap();
+        }
+    }
+
     function create() {
         loaded = false;
         bar = new BrowserWindow({
             ...layout(),
             frame: false, transparent: true, resizable: false, movable: true,
             minimizable: false, maximizable: false, fullscreenable: false,
-            skipTaskbar: true, alwaysOnTop: true, focusable: false, show: false,
+            // Focusable, so clicks reach it on every Windows setup; shown without taking focus.
+            skipTaskbar: true, alwaysOnTop: true, focusable: true, show: false,
             webPreferences: {
                 preload: path.join(__dirname, '..', '..', 'bridges', 'bar-preload.js'),
                 contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false
@@ -89,18 +119,7 @@ function createBroadcastBar({ captureConsent, onChange }) {
         guardNavigation(bar);
         bar.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
         bar.on('closed', () => { bar = null; loaded = false; });
-        // After a drag: snap to the nearest edge, keeping the place along it.
-        bar.on('moved', () => {
-            if (!bar) return;
-            const area = screen.getPrimaryDisplay().workArea;
-            const b = bar.getBounds();
-            const cx = b.x + b.width / 2;
-            const cy = b.y + b.height / 2;
-            const distances = { left: cx - area.x, right: area.x + area.width - cx, top: cy - area.y, bottom: area.y + area.height - cy };
-            side = Object.entries(distances).sort((a, b2) => a[1] - b2[1])[0][0];
-            along = side === 'left' || side === 'right' ? (cy - area.y) / area.height : (cx - area.x) / area.width;
-            send();
-        });
+        bar.on('moved', snap);
         bar.webContents.once('did-finish-load', () => {
             loaded = true;
             if (wanted()) show();
@@ -184,6 +203,9 @@ function createBroadcastBar({ captureConsent, onChange }) {
             requests.delete(String(requestId));
             toMainWindow('approval:decision', { requestId: String(requestId), accept: accept === true });
             update();
+        });
+        ipcMain.on('bar:drag', (event, message) => {
+            if (fromBar(event) && message && typeof message === 'object') onDrag(message);
         });
         ipcMain.on('bar:hide-request', (event, requestId) => {
             if (!fromBar(event)) return;

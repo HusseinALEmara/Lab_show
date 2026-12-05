@@ -1,0 +1,18 @@
+/* The water-like press on every button (ripple.js). */
+.ripple-box {
+    position: absolute; inset: 0; overflow: hidden; border-radius: inherit;
+    pointer-events: none; z-index: 0;
+}
+.ripple-wave {
+    position: absolute; border-radius: 50%; pointer-events: none;
+    background: var(--ripple-color, rgba(34, 174, 196, 0.38));
+    transform: scale(0); opacity: 1;
+    animation: ripple-spread 650ms ease-out forwards;
+}
+@keyframes ripple-spread {
+    to { transform: scale(1); opacity: 0; }
+}
+/* Buttons with their own colour keep it: the wave is a lighter shade of it. */
+.btn-primary, .btn-danger, .btn-secondary, .btn-warning, .ok, .no, .use, .mic.on, .pause.on {
+    --ripple-color: rgba(255, 255, 255, 0.38);
+}

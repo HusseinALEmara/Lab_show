@@ -24,6 +24,9 @@ function registerRoomViewerHandlers(node, socket, { guard, relay, allowTraffic }
             // The key is matched against the keys made on this device; the request must open
             // with that key's private half.
             if (checkJoinAgainst(node.options.keyring, keyHash, room.token, sealed) !== 'ok') return { ok: false, error: 'bad-key' };
+            // A stopped broadcast's link only lets people leave (told only to a right key).
+            const owning = store.serialize();
+            if (owning && owning.closingUntil && owning.code === room.code && !rooms.viewerBySocket(socket.id)) return { ok: false, error: 'link-closing' };
             const holdsLink = true;
             // Only with no fixed limit (the attendee switch on) does the device's load decide.
             if (holdsLink && room.maxViewers === 0 && !rooms.viewerBySocket(socket.id) && guard.isBusy()) {

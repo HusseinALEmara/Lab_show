@@ -39,9 +39,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     savedKeys: () => ipcRenderer.invoke('keys:saved'),
     saveKey: (name, key) => ipcRenderer.invoke('keys:save', { name, key }),
     removeSavedKey: (id) => ipcRenderer.invoke('keys:remove-saved', { id }),
-    savedLinks: () => ipcRenderer.invoke('links:saved'),
-    saveLink: (title, link) => ipcRenderer.invoke('links:save', { title, link }),
-    removeSavedLink: (id) => ipcRenderer.invoke('links:remove', { id }),
     sealJoin: (key, token) => ipcRenderer.invoke('keys:seal', { key, token }),
     // "Ask me first": a join request shown in the side notice, and the owner's answer.
     showJoinRequest: (request) => ipcRenderer.send('approval:show', request),

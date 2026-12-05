@@ -9,6 +9,7 @@ const { createDeviceLoad } = require('./security/limits/device-load');
 const { createPortMapper } = require('./reach/router/upnp');
 const { createTunnelRace } = require('./reach/tunnel/tunnel-race');
 const { listLinksOnLan } = require('./discovery/asking/link-list');
+const { liveOnly } = require('./directory/link-alive');
 const { createDirectoryClient } = require('./directory/directory-client');
 const { createNostrDirectory } = require('./directory/nostr-directory');
 const { privateKeyObject, normalizeKeyText, keyHash } = require('./security/keys/join-keys');
@@ -152,7 +153,10 @@ async function stop() {
         try { await mapper.release(); } catch (_) {}
         mapper = null;
     }
-    if (node) await node.stop();
+    if (node) {
+        await node.unlist();
+        await node.stop();
+    }
     node = null;
 }
 
@@ -168,7 +172,8 @@ channel.on(async (message) => {
             keyring.delete(keyHash(message.publicText));
             channel.send({ type: 'reply', id: message.id, result: true });
         } else if (message.type === 'list-directory') {
-            channel.send({ type: 'reply', id: message.id, result: directory ? await directory.list() : [] });
+            // Only links whose devices answer that they still run.
+            channel.send({ type: 'reply', id: message.id, result: directory ? await liveOnly(await directory.list()) : [] });
         } else if (message.type === 'list-links') {
             channel.send({ type: 'reply', id: message.id, result: await listLinksOnLan() });
         } else if (message.type === 'stop') {

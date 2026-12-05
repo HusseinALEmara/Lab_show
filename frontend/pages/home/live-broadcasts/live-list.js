@@ -12,6 +12,12 @@
         if (state.selfPreviewOpen && state.selfPreviewReceiver) {
             entries.push({ id: 'self-preview', name: H.t('room.previewMine'), stream: state.selfPreviewReceiver.stream });
         }
+        // The owner's own single broadcast stays first on this page, also while stopped.
+        // (Same id while live or stopped, so it stays selected with its stop / start button.)
+        if (state.broadcastMode === 'single' && state.myRole === 'host' && state.myLink && !(H.RoomInline && H.RoomInline.active)) {
+            entries.push({ id: 'room', name: H.t('mesh.myBroadcastStopped'), stream: null });
+            return entries;
+        }
         if (state.broadcastMode === 'single') {
             const owner = state.roomParticipants.find((person) => person.isOwner);
             const name = (owner && owner.name) || H.t('mesh.hostName');
@@ -19,14 +25,15 @@
             else if (state.roomReceiver) entries.push({ id: 'room', name, stream: state.roomReceiver.stream });
             return entries;
         }
+        // This device's own broadcast first.
+        const mine = H.myBroadcastStream();
+        if (mine && mine.getVideoTracks().length) entries.push({ id: 'self', name: H.t('mesh.hostName'), stream: mine });
         const students = (state.sessionState && state.sessionState.students) || [];
         for (const student of students) {
             if (student.id === state.myStudentId || !student.isSharing || student.isPaused) continue;
             const received = state.incomingStreams.get(String(student.id));
             entries.push({ id: student.id, name: student.title || H.t('mesh.hostName'), stream: (received && received.stream) || null });
         }
-        const mine = H.myBroadcastStream();
-        if (mine && mine.getVideoTracks().length) entries.push({ id: 'self', name: H.t('mesh.hostName'), stream: mine });
         return entries;
     }
 
@@ -48,7 +55,7 @@
         const name = document.createElement('span');
         name.className = 'live-card-name';
         name.textContent = entry.name;
-        thumb.append(liveBadge());
+        if (entry.stream) thumb.append(liveBadge());
         button.append(thumb, name);
         button.addEventListener('click', () => selectBroadcast(entry));
         li.append(button);
@@ -62,7 +69,8 @@
         const name = document.createElement('span');
         name.className = 'name';
         name.textContent = entry.name;
-        li.append(name, liveBadge());
+        li.append(name);
+        if (entry.stream) li.append(liveBadge());
         li.addEventListener('click', () => selectBroadcast(entry));
         return li;
     }
@@ -103,21 +111,28 @@
         el.drawerSuggestions.replaceChildren(...entries
             .filter((entry) => String(entry.id) !== String(state.selectedBroadcastId))
             .map(makeSuggestion));
-        el.btnEndInlineBroadcast.hidden = !(H.RoomInline && H.RoomInline.active);
+        // The owner's stop / start button: red "Stop broadcast" while live, "Start broadcast"
+        // while the stopped link waits its five minutes.
+        const owner = state.myRole === 'host' && Boolean(state.myLink);
+        el.btnEndInlineBroadcast.hidden = !owner;
+        H.setText(el.btnEndInlineBroadcast, state.linkClosing ? 'owner.startBroadcast' : 'owner.stopBroadcast');
+        el.btnEndInlineBroadcast.classList.toggle('btn-danger', !state.linkClosing);
+        el.btnEndInlineBroadcast.classList.toggle('btn-primary', Boolean(state.linkClosing));
         el.btnCloseSelfPreview.hidden = !state.selfPreviewOpen;
-        el.btnPreviewOwnBroadcast.hidden = !(state.broadcastMode === 'single' && H.RoomInline && H.RoomInline.active &&
-            H.RoomInline.role === 'owner' && !state.selfPreviewOpen);
         H.syncFloatingMic();
         H.renderRoomComments();
+        if (H.syncFloatingVideo) H.syncFloatingVideo();
     };
 
     H.bindLivePage = () => {
-        el.btnPreviewOwnBroadcast.addEventListener('click', H.openSelfPreview);
         el.btnCloseSelfPreview.addEventListener('click', H.closeSelfPreview);
-        el.btnEndInlineBroadcast.addEventListener('click', H.endInlineBroadcast);
+        el.btnEndInlineBroadcast.addEventListener('click', async () => {
+            if (state.linkClosing) return H.resumeLink();
+            if (await H.confirmDialog('mesh.stopBroadcastConfirm', 'owner.stopBroadcast')) H.windDown();
+        });
         el.btnToggleLiveComments.addEventListener('click', () => H.setLiveComments(el.liveComments.hidden));
-        el.btnDrawerFullscreen.addEventListener('click', H.togglePresentation);
-        el.btnDrawerCast.addEventListener('click', H.togglePresentation);
+        el.btnDrawerFullscreen.addEventListener('click', H.toggleVideoFullscreen);
+        el.btnDrawerCast.addEventListener('click', H.toggleFloatingVideo);
         H.bindLiveComments();
     };
 }());

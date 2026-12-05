@@ -10,7 +10,6 @@ const { APP_ROOT } = require('../../config/data-folder');
 const PAGES = {
     home: path.join(APP_ROOT, 'frontend', 'pages', 'home', 'index.html'),
     room: path.join(APP_ROOT, 'frontend', 'pages', 'room', 'room.html'),
-    floating: path.join(APP_ROOT, 'frontend', 'pages', 'floating', 'floating.html'),
     bar: path.join(APP_ROOT, 'frontend', 'pages', 'broadcast-bar', 'bar.html')
 };
 const APP_PAGES = Object.values(PAGES);

@@ -3,6 +3,8 @@
 // clients. A test checks that every key here has an Arabic and an English translation.
 const MESSAGES = {
     'host-only': 'هذا الإجراء متاح من نافذة التطبيق على هذا الجهاز فقط.',
+    'link-closing': 'هذا البث متوقف ورابطه يُغلق الآن؛ لا يمكن الانضمام إليه.',
+    'link-closed': 'انتهى البث وأُغلق الرابط.',
     'bad-key': 'المفتاح لا يطابق أي مفتاح لدى صاحب الرابط.',
     'join-refused': 'رفض صاحب الرابط طلب انضمامك.',
     'join-timeout': 'لم يرد صاحب الرابط على طلبك؛ أُغلق الطلب.',

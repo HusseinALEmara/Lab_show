@@ -55,9 +55,6 @@ function createKeys({ backendProcess }) {
         handle('keys:saved', () => keyStore().saved());
         handle('keys:save', ({ name, key }) => keyStore().saveKey({ name, key }));
         handle('keys:remove-saved', ({ id }) => keyStore().removeSaved(String(id || '')));
-        handle('links:saved', () => keyStore().links());
-        handle('links:save', ({ title, link }) => keyStore().saveLink({ title, link }));
-        handle('links:remove', ({ id }) => keyStore().removeLink(String(id || '')));
         // The join request a page sends: sealed here to the key the person typed.
         handle('keys:seal', ({ key, token }) => {
             try {

@@ -50,6 +50,9 @@
         state.boundSockets.add(socket);
 
         socket.on('session:state', onSessionState);
+        socket.on('session:state', (session) => {
+            if (!session && state.myRole === 'host' && state.myLink && state.linkClosing) H.endCreatedLink(false);
+        });
         // "Ask me first": each request is shown in the side notice above every window (never
         // in the broadcast); the owner's answer comes back through the app.
         socket.on('join:request', (request) => { if (H.api.showJoinRequest) H.api.showJoinRequest(request); });

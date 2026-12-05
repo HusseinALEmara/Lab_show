@@ -17,14 +17,14 @@
         'tabCreate', 'tabJoin', 'createCard', 'joinCard',
         'meshTitle', 'meshApproval', 'approvalOnBroadcast', 'approvalOnBroadcastWrap', 'approvalOnLive', 'approvalOnLiveWrap',
         'meshNetworkMode', 'meshBroadcastKind', 'meshKindHint',
-        'meshUnlimited', 'meshUnlimitedWrap', 'meshDuration', 'meshCreateBtn', 'meshCreateProgress',
+        'meshUnlimited', 'meshUnlimitedWrap', 'meshUnlimitedLabel', 'meshDuration', 'meshCreateBtn', 'meshCreateProgress',
         'meshCreateStage', 'meshCreateTime', 'meshCreateStop', 'meshCreateStatus', 'meshLinkBox',
         'meshLinkText', 'meshCopyLinkBtn', 'meshCancelLinkBtn', 'meshReachNote', 'btnOpenLive',
         'meshJoinLink', 'meshJoinKey', 'meshJoinName', 'meshJoinBtn', 'meshJoinStatus',
         'btnAvailableLinks', 'btnSavedKeys',
         // the two pop-ups of the join tab: available links, saved keys
-        'linksModal', 'btnCloseLinks', 'linksTabs', 'localLinksBox', 'btnRefreshLocalLinks', 'localLinksEmpty',
-        'localLinksList', 'globalLinksBox', 'globalLinksEmpty', 'globalLinksList',
+        'linksModal', 'btnCloseLinks', 'localLinksBox', 'linksUpdated', 'btnRefreshLocalLinks', 'localLinksEmpty',
+        'localLinksList',
         'keysModal', 'btnCloseKeys', 'keysSearch', 'newKeyValue', 'newKeyName', 'btnSaveKey', 'keysStatus', 'savedKeysList',
         // page 2: my broadcast, or the broadcast I receive
         'broadcastHeading', 'broadcastMeta', 'broadcasterCard', 'viewerCard', 'waitingCard', 'selfVideo',
@@ -32,10 +32,10 @@
         'broadcastPill', 'viewerCount', 'relayControl', 'viewerPill', 'viewerCountDisplay',
         'viewerRelayControl', 'btnReceiverPause', 'btnFullscreen', 'waitingText', 'btnBackToWelcome',
         // page 3: the live broadcasts
-        'btnBackFromLive', 'liveMeta', 'liveBrowse', 'liveWatch', 'drawerList', 'drawerSuggestions',
+        'liveMeta', 'liveBrowse', 'liveWatch', 'drawerList', 'drawerSuggestions',
         'drawerEmpty', 'drawerVideo', 'drawerVideoTitle', 'btnDrawerFullscreen', 'btnDrawerCast',
         'btnToggleLiveComments', 'liveComments', 'liveCommentList', 'liveNoComments', 'liveCommentForm',
-        'liveCommentInput', 'liveOwnerStatus', 'btnEndInlineBroadcast', 'btnPreviewOwnBroadcast',
+        'liveCommentInput', 'liveOwnerStatus', 'btnEndInlineBroadcast',
         'btnCloseSelfPreview',
         // on every page
         'btnFloatingMic'

@@ -15,6 +15,8 @@ const MAX_ANSWER_BYTES = 1200;
 function localLinkAnswer(session, deviceName = os.hostname()) {
     if (!session || session.networkMode !== 'local' || !session.globalUrl) return null;
     if (session.expiresAt && Date.now() >= session.expiresAt) return null;
+    // A stopped broadcast's link takes nobody new: it is no longer told.
+    if (session.closingUntil) return null;
     const entry = {
         kind: session.broadcastMode === 'single' ? 'room' : 'send',
         title: String(session.title || '').slice(0, 80),

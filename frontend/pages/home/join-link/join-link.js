@@ -12,7 +12,7 @@
         return {
             onStatus: (key, type, vars) => {
                 H.setStatus(el.liveOwnerStatus, key, type, vars);
-                if (!el.welcomePane.hidden && !el.createCard.hidden) H.setStatus(el.meshCreateStatus, key, type, vars);
+                if (!el.welcomePane.hidden && !el.createCard.hidden && (type === 'err' || state.myRole !== 'host')) H.setStatus(el.meshCreateStatus, key, type, vars);
                 if (!el.welcomePane.hidden && !el.joinCard.hidden) H.setStatus(el.meshJoinStatus, key, type, vars);
             },
             onLive: () => {
@@ -55,20 +55,11 @@
         state.broadcastMode = 'single';
         state.roomActive = true;
         state.sessionCode = key;
-        H.rememberGlobalLink(parsed);
         H.syncFloatingMic();
         H.setStatus(el.meshJoinStatus, 'pub.opened', 'ok');
         state.selectedBroadcastId = 'room';
         H.openLivePage(false);
     }
-
-    // A global link that worked is kept in the saved links (the "global" tab), with the
-    // broadcast's title, so it can be found again without asking for it.
-    H.rememberGlobalLink = (parsed) => {
-        if (!parsed || parsed.mode !== 'global' || !H.api.saveLink) return;
-        const title = state.joinedTitle || parsed.username || '';
-        H.api.saveLink(title, el.meshJoinLink.value.trim()).catch(() => {});
-    };
 
     async function joinLink() {
         if (!H.hasBridge) return H.setStatus(el.meshJoinStatus, 'send.desktopOnly', 'err');
@@ -92,7 +83,6 @@
         // already shown by joinSession; any other failure means no address answered.
         try {
             await H.joinSession(H.Links.connectTargets(parsed), parsed, key, name);
-            H.rememberGlobalLink(parsed);
         } catch (error) {
             resetJoinButton();
             if (!el.meshJoinStatus.classList.contains('err')) H.setStatus(el.meshJoinStatus, 'mesh.joinFailed', 'err');

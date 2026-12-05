@@ -56,6 +56,8 @@ function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
             }
             // Joining always creates a viewer: nobody can claim a role by itself.
             if (!current) return { ok: false, error: 'no-session' };
+            // A stopped broadcast's link only lets people leave.
+            if (current.closingUntil && !store.findBySocket(socket.id)) return { ok: false, error: 'link-closing' };
             // "Ask me first": the right key is not enough; the owner accepts or refuses.
             if (current.requireApproval && !store.findBySocket(socket.id)) return { ok: true, pending: true };
             const joined = store.join({ code: current.code, title, socketId: socket.id, role: 'viewer' });

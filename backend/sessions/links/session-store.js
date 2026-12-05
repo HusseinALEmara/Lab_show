@@ -40,6 +40,7 @@ function createSessionStore({ now = Date.now } = {}) {
         return {
             code: session.code,
             requireApproval: session.requireApproval,
+            closingUntil: session.closingUntil || 0,
             title: session.title,
             networkMode: session.networkMode,
             username: session.username,
@@ -116,6 +117,13 @@ function createSessionStore({ now = Date.now } = {}) {
 
     function clear() {
         session = null;
+    }
+
+    // The broadcast was stopped: the link takes nobody new and ends at `until` (0 clears it).
+    function setClosing(until) {
+        if (!session) return false;
+        session.closingUntil = Number(until) || 0;
+        return true;
     }
 
     // "Ask me first" switched while the link is live.
@@ -304,6 +312,7 @@ function createSessionStore({ now = Date.now } = {}) {
     }
 
     return {
+        setClosing,
         setRequireApproval,
         create,
         clear,

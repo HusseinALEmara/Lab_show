@@ -77,6 +77,13 @@ function registerRoomOwnerHandlers(node, socket, { reach, relay, allowTraffic })
                 maxViewers: session.publicMaxViewers
             });
             node.scheduleRoomTimer(room);
+        } else if (node.roomHeld) {
+            // Started again after a stop: the new streaming window reaches who stayed.
+            node.roomHeld = false;
+            for (const viewer of rooms.viewers()) {
+                socket.emit('room:viewer-joined', { viewerId: viewer.id, name: viewer.name });
+                if (viewer.transport === 'ws') socket.emit('room:viewer-transport', { viewerId: viewer.id, mode: 'ws' });
+            }
         }
         socket.emit('room:state', room);
         if (node.hostSocketId) io.to(node.hostSocketId).emit('room:state', room);
@@ -92,7 +99,9 @@ function registerRoomOwnerHandlers(node, socket, { reach, relay, allowTraffic })
     });
 
     on(socket, 'room:end', () => {
-        if (node.isRoomOwner(socket)) node.endRoom('ended');
+        if (!node.isRoomOwner(socket)) return;
+        if (node.holdsClosingRoom()) node.roomHeld = true;
+        else node.endRoom('ended');
     });
 
     on(socket, 'room:kick', ({ viewerId } = {}) => {

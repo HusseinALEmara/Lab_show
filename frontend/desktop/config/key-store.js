@@ -3,12 +3,10 @@
 //                    type) and the private half, protected by Windows (DPAPI) through
 //                    Electron's safeStorage. The private half is never given to a page.
 //   saved-keys.json  keys other people gave this person, each with a name of their choice.
-//   saved-links.json global links this person used or saved, with their broadcast title.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const keys = require('../../../backend/security/keys/join-keys');
-const { parseLink } = require('../../../backend/shared/links');
 
 const MAX_ITEMS = 200;
 const MAX_NAME = 60;
@@ -21,6 +19,8 @@ function cleanName(value, fallback) {
 // protect(text) -> stored text; unprotect(stored) -> text. Injected so tests need no Electron.
 function createKeyStore({ dir, protect, unprotect }) {
     const file = (name) => path.join(dir, name);
+    // Saved links are no longer kept (they listed links that had ended): the old file goes.
+    try { fs.rmSync(file('saved-links.json'), { force: true }); } catch { /* not there */ }
 
     function readList(name) {
         try {
@@ -113,27 +113,7 @@ function createKeyStore({ dir, protect, unprotect }) {
         return true;
     }
 
-    // ---- global links
-    function links() {
-        return readList('saved-links.json').map(({ id, title, link, savedAt }) => ({ id, title, link, savedAt }));
-    }
-
-    function saveLink({ title, link }) {
-        const parsed = parseLink(link);
-        if (!parsed || parsed.mode !== 'global') return { ok: false, error: 'bad-link' };
-        const text = String(link).trim();
-        const list = readList('saved-links.json').filter((entry) => entry.link !== text);
-        const entry = { id: newId(), title: cleanName(title, parsed.username || 'Lab show'), link: text, savedAt: Date.now() };
-        writeList('saved-links.json', [entry, ...list]);
-        return { ok: true, entry };
-    }
-
-    function removeLink(id) {
-        writeList('saved-links.json', readList('saved-links.json').filter((entry) => entry.id !== id));
-        return true;
-    }
-
-    return { mine, generate, ensureOne, privateKeys, renameMine, removeMine, saved, saveKey, removeSaved, links, saveLink, removeLink };
+    return { mine, generate, ensureOne, privateKeys, renameMine, removeMine, saved, saveKey, removeSaved };
 }
 
 module.exports = { createKeyStore, MAX_ITEMS };

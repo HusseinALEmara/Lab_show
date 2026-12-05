@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.0/screen-create.png" alt="Creating a broadcast link" width="780">
+  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.2/screen-create.png" alt="Creating a broadcast link" width="780">
 </p>
 
 ---
@@ -46,7 +46,7 @@ A key is made on your device: its private half never leaves it, and only the pub
 what you share. You can make as many keys as you need and remove any of them at any time.
 
 <p align="center">
-  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.0/screen-settings.png" alt="Settings: language, appearance, API keys, block notifications" width="640">
+  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.2/screen-settings.png" alt="Settings: language, appearance, API keys, block notifications" width="640">
 </p>
 
 ### 2. Create a link
@@ -58,30 +58,57 @@ On **Create a broadcast link**, give the broadcast a title, choose the layout an
   (see [How global links reach everyone](#how-global-links-reach-everyone)), so people can find
   it in their *Available links* list.
 
-Sharing starts at once: no extra button, no system pop-up.
+Sharing starts at once: no extra button, no system pop-up. The page just says
+*Link created*, and the button becomes a red **Delete link** (it asks before deleting).
+
+<p align="center">
+  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.2/screen-created.png" alt="After creating: a short note and a red Delete link button" width="780">
+</p>
 
 ### 3. Join
 
-On **Join with a link**, open **Available links** (links on your network, and every live global
-link, newest first) or paste a link you received, put your key (from **Saved keys** with one
-click) and your name, and choose **Join**. Each item has a **Copy** button and an arrow that puts
-it straight into its field.
+On **Join with a link**, open **Available links**: one list of every link that is live right
+now, each tagged **Local** or **Global**, your own first. A link that was stopped, deleted, or
+whose device is off is never shown: before a global link is listed, its own device is asked
+whether it still runs. Or paste a link you received, put your key (from **Saved keys** with
+one click) and your name, and choose **Join**. Each item has a **Copy** button and an arrow
+that puts it straight into its field.
 
 <p align="center">
-  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.0/screen-available-links.png" alt="Available links: local and global, newest first" width="780">
+  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.2/screen-available-links.png" alt="Available links: local and global, newest first" width="780">
 </p>
 
 ### 4. Broadcast
 
-While your screen is shared, a small floating toolbar stays on the screen edge you drag it to:
-**microphone** (it glows while on), **pause** (the triangle turns into two bars) and **stop**
-(asks before stopping). Join requests appear right beside it with **Accept**, **Refuse** and a
-button to hide them. A request nobody answers is refused after 45 seconds, and the same device
-then waits longer before it may ask again (10 s, 15 s, 30 s, 1 min...). The toolbar and the
-requests never appear in the broadcast itself.
+While your screen is shared, a small transparent toolbar stays on the screen edge you drag it
+to (drag it anywhere but its buttons; it snaps to the nearest edge): **microphone** (it glows
+while on), **pause** and **stop**. Pause holds the picture and your voice (the microphone stays
+open, nothing is sent) and the button pulses until you resume. Join requests appear right
+beside it with **Accept**, **Refuse** and a button to hide them. A request nobody answers is
+refused after 45 seconds, and the same device then waits longer before it may ask again (10 s,
+15 s, 30 s, 1 min...). The toolbar shows only while you broadcast, and it and the requests never
+appear in the broadcast itself.
+
+**Stopping** (from the toolbar or the live broadcasts tab) asks first, then stops the picture at
+once. The link then takes nobody new and leaves every list; the people watching have five
+minutes to leave, after which the link is deleted and anyone still there is disconnected.
+**Start broadcast** within those five minutes keeps the link and reaches whoever stayed.
 
 <p align="center">
-  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.0/screen-toolbar.png" alt="Floating toolbar with a join request" width="380">
+  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.2/screen-toolbar.png" alt="Floating toolbar with a join request" width="380">
+</p>
+
+### 5. Watch
+
+The **Live broadcasts** tab (beside Create and Join) lists every broadcast you can watch, your
+own pinned first, even while stopped, with its red **Stop broadcast** or **Start broadcast**
+button. Under the picture: **full screen** (the whole screen, not only the window) and a
+**floating broadcast**: the picture alone in a small window with soft corners above every other
+window, with a *Back to the app* button when you hover it. Like the app itself, the floating
+window is never seen by screen capture.
+
+<p align="center">
+  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.2/screen-live.png" alt="The live broadcasts tab with your own broadcast pinned first" width="780">
 </p>
 
 ---
@@ -97,7 +124,8 @@ requests never appear in the broadcast itself.
 * **Ask me first.** Can be switched on before or during a broadcast.
 * **Quiet broadcasting.** Windows notifications can be hidden while you share and are restored
   afterwards, even after a crash.
-* **Cancel at any time.** Cancelling a link disconnects everyone who has it.
+* **Cancel at any time.** Deleting a link disconnects everyone who has it; stopping a broadcast
+  gives the people watching five minutes to leave first.
 
 ---
 
@@ -106,7 +134,8 @@ requests never appear in the broadcast itself.
 Local links are announced on the local network. Global links are announced to every Lab show
 app in the world over the public **Nostr** network: free public relays with no account and no
 server of ours. Each global link is sent to several relays at once, signed with its device's own
-key, carries its end time, and is removed when the broadcast ends. Every app reads the links
+key, carries a short end time (ten minutes, renewed every five while the link lives, so a device
+that is switched off leaves nothing behind), and is removed when the broadcast stops or ends. Every app reads the links
 back, newest first, and checks every signature itself, so nobody can fake a link, change it,
 remove someone else's, or take it over.
 
@@ -206,7 +235,7 @@ self-signed TLS with certificate pinning, X25519 / AES-256-GCM sealed requests, 
 frontend/                 everything the person sees
   desktop/                  the desktop app: windows, floating toolbar, settings, keys
   pages/                    home (create, join, live broadcasts), toolbar, room, floating
-  components/               broadcasting, watching, the screen, settings
+  components/               broadcasting, watching, the screen, settings, button presses
   language/                 Arabic and English texts
   media/                    picture quality and the WebSocket picture path
   styles/                   foundation/, pages/ and themes/

@@ -40,6 +40,7 @@
         startViewer,
         sendComment: (text) => (current ? current.sendComment(text) : Promise.resolve({ ok: false, error: 'not-in-room' })),
         setMic: (on) => (current ? current.setMic(on) : Promise.resolve(false)),
+        holdAudio: (held) => { if (current && current.holdAudio) current.holdAudio(held); },
         setSelfPreview: (on) => Boolean(current && current.setSelfPreview(on)),
         end: () => { if (current) current.end(); },
         get active() { return Boolean(current && current.active); },

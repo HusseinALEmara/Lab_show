@@ -30,9 +30,10 @@
 
     function showCreatedLink(response) {
         state.sessionCode = response.session.code;
+        state.myLink = response.session.globalUrl;
+        state.linkClosing = false;
         el.meshLinkText.textContent = response.session.globalUrl;
-        el.meshLinkBox.hidden = false;
-        H.setStatus(el.meshCreateStatus, 'mesh.linkCreated', 'ok');
+        H.setStatus(el.meshCreateStatus, 'mesh.linkMade', 'ok');
         state.myRole = 'host';
         el.broadcastMeta.textContent = H.t('mesh.host');
         el.liveMeta.textContent = H.t('mesh.host');
@@ -43,6 +44,7 @@
         state.roomParticipants = response.room && Array.isArray(response.room.participants) ? response.room.participants : [];
         // Listen now, so a member's broadcast is not missed while this page is still open.
         H.setupBroadcastUI();
+        H.syncCreateButton();
         H.syncFloatingMic();
         // A single broadcast starts with the link itself: the click armed the capture, so
         // the screen is shared now; the "being broadcast" bar shows it and can stop it.
@@ -118,9 +120,52 @@
         }
     }
 
+    // The create button is also the delete button while a link exists (red, "Delete link").
+    H.syncCreateButton = () => {
+        const hasLink = state.myRole === 'host' && Boolean(state.myLink);
+        el.meshCreateBtn.classList.toggle('btn-danger', hasLink);
+        el.meshCreateBtn.classList.toggle('btn-primary', !hasLink);
+        H.setText(el.meshCreateBtn, hasLink ? 'mesh.deleteLink' : 'mesh.create');
+        if (H.renderLivePage) H.renderLivePage();
+    };
+
+    // Stopping the broadcast (here, on the live page or from the floating toolbar): the
+    // screen stops at once; the link takes nobody new and is deleted after five minutes.
+    H.windDown = async () => {
+        if (state.selfPreviewOpen) H.closeSelfPreview();
+        if (!state.linkClosing && state.socket && state.socket.connected) {
+            // Told first and answered, so ending the picture keeps the viewers in the room.
+            await new Promise((resolve) => state.socket.timeout(5000).emit('host:wind-down', () => resolve()));
+        }
+        if (H.RoomInline && H.RoomInline.active) H.RoomInline.end();
+        state.roomActive = false;
+        state.linkClosing = true;
+        H.setStatus(el.meshCreateStatus, 'mesh.closing', 'ok');
+        H.setStatus(el.liveOwnerStatus, 'mesh.closing', 'ok');
+        H.syncFloatingMic();
+        H.syncCreateButton();
+    };
+
+    // Starting again within the five minutes keeps the link.
+    H.resumeLink = async () => {
+        if (!state.socket || !state.socket.connected) return;
+        state.socket.emit('host:resume');
+        state.linkClosing = false;
+        H.setStatus(el.liveOwnerStatus, '', '');
+        if (state.broadcastMode === 'single') {
+            if (H.api.armCapture) await H.api.armCapture();
+            await H.startInlineBroadcast();
+        }
+        H.syncCreateButton();
+    };
+
     // Ends the link and everything it started (single broadcast, received broadcasts, voices).
-    H.endCreatedLink = () => {
-        if (state.socket) state.socket.emit('host:delete');
+    // tellServer false: the server already ended it (after the five minutes).
+    H.endCreatedLink = (tellServer = true) => {
+        if (tellServer && state.socket) state.socket.emit('host:delete');
+        if (state.myLink) H.goneLinks.add(state.myLink);
+        state.myLink = '';
+        state.linkClosing = false;
         el.meshLinkBox.hidden = true;
         el.meshLinkText.textContent = '';
         el.liveMeta.textContent = '';
@@ -137,12 +182,19 @@
         state.myRole = null;
         H.syncFloatingMic();
         H.setStatus(el.meshCreateStatus, 'mesh.cancelLinkSuccess', 'ok');
+        H.syncCreateButton();
         H.showPane('welcome', true);
     };
 
     H.bindCreateLink = () => {
         H.bindCreateStop();
-        el.meshCreateBtn.addEventListener('click', createLink);
+        el.meshCreateBtn.addEventListener('click', async () => {
+            if (state.myRole === 'host' && state.myLink) {
+                if (await H.confirmDialog('mesh.deleteLinkConfirm', 'mesh.deleteLink')) H.endCreatedLink();
+                return;
+            }
+            createLink();
+        });
         el.meshCopyLinkBtn.addEventListener('click', () => H.copyText(el.meshLinkText.textContent, el.meshCreateStatus));
         el.meshCancelLinkBtn.addEventListener('click', () => {
             if (!state.socket || !state.socket.connected) return;
@@ -151,8 +203,9 @@
         });
         // The "your screen is being broadcast" bar's stop button: the captured tracks are
         // already stopped (capture-indicator.js); end the link, or my own broadcast.
+        // (The toolbar asked "stop the broadcast?" already.)
         window.addEventListener('labshow:stop-broadcast', () => {
-            if (state.myRole === 'host' || !el.meshLinkBox.hidden) return H.endCreatedLink();
+            if (state.myRole === 'host' && state.myLink) return H.windDown();
             H.stopMyBroadcast();
         });
     };

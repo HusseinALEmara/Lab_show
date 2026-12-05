@@ -65,15 +65,24 @@ function createLocalHostNode({
     // This device's own broadcast keys: { find(keyHash) -> { keyText, privateKey } or null }.
     keyring = null,
     // The links directory (backend/directory/directory-client.js); null: links are not listed.
-    directory = null
+    directory = null,
+    // How long a stopped broadcast's link stays open for leaving (default five minutes).
+    closeGraceMs = 0
 } = {}) {
     const options = {
         hostSecret, resolvePublicEndpoint, releasePublicEndpoint, resolveWebUrl, releaseWebUrl,
-        preferWebUrl, extraIceServers, keyring, directory
+        preferWebUrl, extraIceServers, keyring, directory, closeGraceMs
     };
     const connections = createConnectionGuard(connectionLimits);
-    const { httpServer, io } = createHttpApp({ connections });
+    let liveToken = () => false;
+    const { httpServer, io } = createHttpApp({ connections, isLive: (token) => liveToken(token) });
     const node = createNodeState({ io, store: createSessionStore(), rooms: createRoomStore(), options });
+    // A link is live while it is the current one, not stopped and not past its time.
+    liveToken = (token) => {
+        const session = node.store.serialize();
+        return Boolean(token && session && !session.closingUntil &&
+            (!session.expiresAt || Date.now() < session.expiresAt) && secretsMatch(session.relayToken, token));
+    };
     // Join requests waiting for the link owner ("ask me first"): shown in its main window.
     node.approvals = createJoinApprovals({
         notify: (event, payload) => { if (node.hostSocketId) io.to(node.hostSocketId).emit(event, payload); }
@@ -116,13 +125,15 @@ function createLocalHostNode({
     }
 
     function clearTimers() {
-        for (const name of ['expirationTimer', 'warningTimer', 'roomTimer']) {
+        for (const name of ['expirationTimer', 'warningTimer', 'roomTimer', 'closingTimer', 'listingTimer']) {
             if (node[name]) clearTimeout(node[name]);
             node[name] = null;
         }
     }
 
     return {
+        // Before the app closes: its global link is taken off the directory (at most 2 s).
+        unlist: () => Promise.race([node.unlistLink(node.store.serialize()), new Promise((resolve) => setTimeout(resolve, 2000))]),
         start: () => new Promise((resolve, reject) => {
             httpServer.once('error', reject);
             httpServer.listen(port, '0.0.0.0', async () => {

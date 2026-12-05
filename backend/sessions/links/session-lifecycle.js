@@ -28,6 +28,39 @@ function installSessionLifecycle(node, { closePublicPathsIfUnused }) {
         io.to(node.hostSocketId).emit(feed ? 'session:feed' : 'session:feed-ended', feed || { studentId });
     };
 
+    // A global link is told to the links directory for ten minutes at a time and told again
+    // every five while it lives: a device that is switched off or crashes leaves no link
+    // behind for longer than that. Stopping, deleting or closing the app takes it off at once.
+    const LISTING_MS = 10 * 60_000;
+    const RELIST_MS = 5 * 60_000;
+
+    node.listLink = (session) => {
+        if (node.listingTimer) clearInterval(node.listingTimer);
+        node.listingTimer = null;
+        const { directory } = node.options;
+        if (!session || session.networkMode !== 'global' || !session.publicReach || !directory) return;
+        const code = session.code;
+        const tell = () => {
+            const current = store.serialize();
+            if (!current || current.code !== code || current.closingUntil) return;
+            directory.publish({
+                link: current.globalUrl, title: current.title, kind: current.broadcastMode === 'single' ? 'room' : 'send',
+                expiresAt: Math.min(current.expiresAt || Infinity, Date.now() + LISTING_MS)
+            }).catch(() => {});
+        };
+        tell();
+        node.listingTimer = setInterval(tell, RELIST_MS);
+        node.listingTimer.unref?.();
+    };
+
+    node.unlistLink = (session) => {
+        if (node.listingTimer) clearInterval(node.listingTimer);
+        node.listingTimer = null;
+        const { directory } = node.options;
+        if (!session || session.networkMode !== 'global' || !directory) return Promise.resolve();
+        return directory.remove(session.globalUrl).catch(() => {});
+    };
+
     node.endSession = (reason, message) => {
         node.hostPreviewOn = false;
         const current = store.serialize();
@@ -41,7 +74,9 @@ function installSessionLifecycle(node, { closePublicPathsIfUnused }) {
             node.sendToStudent(student.id, 'session:ended', { reason, message });
         }
         if (node.approvals) node.approvals.clear();
-        if (current.networkMode === 'global' && node.options.directory) node.options.directory.remove(current.globalUrl).catch(() => {});
+        if (node.closingTimer) clearTimeout(node.closingTimer);
+        node.closingTimer = null;
+        node.unlistLink(current);
         store.clear();
         // The public broadcast is the same session viewed another way: ending one
         // ends the other, so no stale broadcast survives its code.

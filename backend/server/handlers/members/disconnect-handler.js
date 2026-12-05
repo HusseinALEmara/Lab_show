@@ -16,7 +16,8 @@ function registerDisconnectHandler(node, socket, { trafficLimiter }) {
             if (store.session) node.endSession('host-left', 'انقطع اتصال المضيف؛ انتهت الجلسة.');
         }
         if (socket.id === node.roomOwnerSocketId) {
-            node.endRoom('owner-left');
+            if (node.holdsClosingRoom()) node.roomHeld = true;
+            else node.endRoom('owner-left');
             node.roomOwnerSocketId = null;
         }
         const viewer = rooms.leaveBySocket(socket.id);

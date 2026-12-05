@@ -34,7 +34,14 @@
         el.approvalOnLiveWrap.hidden = !owner;
     };
 
+    // The switch says what it means in its current state.
+    function showAttendees() {
+        H.setText(el.meshUnlimitedLabel, el.meshUnlimited.checked ? 'mesh.attendeesDevice' : 'mesh.attendees30');
+    }
+
     H.bindCreateForm = () => {
+        el.meshUnlimited.addEventListener('change', showAttendees);
+        showAttendees();
         for (const box of approvalBoxes()) box.addEventListener('change', () => H.setApproval(box.checked));
         H.bindSegmented(el.meshNetworkMode);
         H.bindSegmented(el.meshBroadcastKind, 'kind', (kind) => {

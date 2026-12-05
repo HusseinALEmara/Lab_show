@@ -166,3 +166,18 @@
 [dir="rtl"] .item-buttons .use { transform: scaleX(-1); }
 .local-link-item .local-link-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 560px) { .key-add { grid-template-columns: 1fr; } }
+
+/* Three equal tabs (create, join, live broadcasts); a red button for stop and delete; the
+   styled confirmation; this device's own link marked. */
+.page-tabs { display: grid; grid-template-columns: repeat(3, 1fr); }
+.confirm-box { width: min(420px, 100%); padding: 22px; text-align: center; }
+.confirm-question { font-size: 1.05rem; line-height: 1.6; margin: 0 0 18px; }
+.confirm-actions { display: flex; gap: 10px; justify-content: center; }
+.confirm-actions button { min-width: 110px; }
+.local-link-item.is-mine { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal) inset; }
+.mine-badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: var(--teal); color: #fff; vertical-align: middle; }
+
+/* Available links: each tagged local or global. */
+.link-tag { font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; vertical-align: middle; border: 1px solid var(--border); color: var(--muted); }
+.link-tag.global { border-color: #2563eb; color: #60a5fa; }
+.link-tag.local { border-color: var(--teal); color: var(--teal-bright); }

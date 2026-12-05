@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="../../styles/themes/5-day-theme-and-settings.css" />
     <link rel="stylesheet" href="../../styles/pages/6-home-pages.css" />
     <link rel="stylesheet" href="../../styles/pages/7-live-page.css" />
+    <link rel="stylesheet" href="../../components/ripple/ripple.css" />
 </head>
 
 <body>
@@ -48,12 +49,14 @@
                 <button class="page-tab active" id="tabCreate" type="button" role="tab" aria-selected="true"
                     aria-controls="createCard">
                     <strong data-i18n="mesh.createLink"></strong>
-                    <small data-i18n="mesh.hostTag"></small>
                 </button>
                 <button class="page-tab" id="tabJoin" type="button" role="tab" aria-selected="false"
                     aria-controls="joinCard">
                     <strong data-i18n="mesh.joinLink"></strong>
-                    <small data-i18n="mesh.guestTag"></small>
+                </button>
+                <button class="page-tab" id="btnOpenLive" type="button" role="tab" aria-selected="false"
+                    aria-controls="livePage">
+                    <strong data-i18n="mesh.drawerBrowse"></strong>
                 </button>
             </div>
 
@@ -69,7 +72,7 @@
                     <span class="field-label" data-i18n="mesh.maxViewers"></span>
                     <label class="settings-toggle" id="meshUnlimitedWrap">
                         <input id="meshUnlimited" type="checkbox" />
-                        <span data-i18n="mesh.unlimited"></span>
+                        <span id="meshUnlimitedLabel" data-i18n="mesh.attendees30"></span>
                     </label>
                     <label class="settings-toggle" id="meshApprovalWrap">
                         <input id="meshApproval" type="checkbox" />
@@ -112,9 +115,8 @@
                         data-i18n-title="mesh.stopCreating">■</button>
                 </div>
                 <div class="status-text" id="meshCreateStatus" role="status"></div>
-                <button class="btn-secondary full live-open-btn" id="btnOpenLive" type="button"
-                    data-i18n="mesh.drawerBrowse"></button>
 
+                <!-- The link is not shown here: it is announced, and found first in Available links -->
                 <div class="link-box" id="meshLinkBox" hidden>
                     <div class="link-header">
                         <span class="field-label" data-i18n="recv.link"></span>
@@ -164,6 +166,60 @@
                 <div class="status-text" id="meshJoinStatus" role="status"></div>
             </div>
 
+            <!-- Live broadcasts: the third tab of the same page -->
+            <div class="live-pane live-tab" id="livePage" role="tabpanel" aria-labelledby="btnOpenLive" hidden>
+            <header class="broadcast-header">
+                <div class="broadcast-titles">
+                    <span class="broadcast-meta" id="liveMeta"></span>
+                </div>
+                <label class="settings-toggle approval-live" id="approvalOnLiveWrap" hidden>
+                    <input id="approvalOnLive" type="checkbox" />
+                    <span data-i18n="mesh.approval"></span>
+                </label>
+            </header>
+            <div class="card live-shell live-body">
+                <div class="live-browse" id="liveBrowse">
+                    <p class="hint" id="drawerEmpty" data-i18n="mesh.drawerEmpty"></p>
+                    <ul class="live-grid" id="drawerList"></ul>
+                </div>
+                <div class="live-watch" id="liveWatch" hidden>
+                    <div class="watch-main">
+                        <div class="video-box" id="drawerVideoBox">
+                            <video id="drawerVideo" autoplay playsinline muted></video>
+                            <div class="viewer-title" id="drawerVideoTitle"></div>
+                            <div class="video-controls">
+                                <button class="video-btn" id="btnDrawerFullscreen" type="button">⛶</button>
+                                <button class="video-btn" id="btnDrawerCast" type="button">⧉</button>
+                            </div>
+                        </div>
+                        <div class="watch-actions">
+                            <button class="icon-btn" id="btnToggleLiveComments" type="button" aria-expanded="false"
+                                data-i18n-title="room.comments" aria-label="Comments">💬</button>
+                            <button class="btn-ghost small" id="btnCloseSelfPreview" type="button" hidden
+                                data-i18n="room.closePreview"></button>
+                            <button class="btn-danger small" id="btnEndInlineBroadcast" type="button" hidden
+                                data-i18n="owner.stopBroadcast"></button>
+                            <span class="status-text" id="liveOwnerStatus" role="status"></span>
+                        </div>
+                        <section class="card comments-card live-comments" id="liveComments" hidden>
+                            <h3 data-i18n="room.comments"></h3>
+                            <div class="comment-list" id="liveCommentList" aria-live="polite"></div>
+                            <div class="status-text" id="liveNoComments" data-i18n="room.noComments"></div>
+                            <form class="comment-form" id="liveCommentForm">
+                                <textarea id="liveCommentInput" rows="2" maxlength="500"
+                                    data-i18n-placeholder="room.commentPh"></textarea>
+                                <button class="btn-primary" id="liveCommentSend" type="submit"
+                                    data-i18n="room.send"></button>
+                            </form>
+                        </section>
+                    </div>
+                    <div class="watch-side">
+                        <h4 data-i18n="mesh.drawerUpNext"></h4>
+                        <ul class="drawer-list" id="drawerSuggestions"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
             </div>
             </div>
         </section>
@@ -262,91 +318,26 @@
         </section>
 
         <!-- ===== Page 3: live broadcasts, browse with thumbnails, then watch ===== -->
-        <section class="pane live-pane" id="livePage" hidden>
-            <header class="broadcast-header">
-                <div class="broadcast-titles">
-                    <h2 id="drawerHeading" data-i18n="mesh.drawerBrowse"></h2>
-                    <span class="broadcast-meta" id="liveMeta"></span>
-                </div>
-                <label class="settings-toggle approval-live" id="approvalOnLiveWrap" hidden>
-                    <input id="approvalOnLive" type="checkbox" />
-                    <span data-i18n="mesh.approval"></span>
-                </label>
-                <button class="btn-ghost" id="btnBackFromLive" type="button" data-i18n="mesh.backToWelcome"></button>
-            </header>
-            <div class="card live-shell live-body">
-                <div class="live-browse" id="liveBrowse">
-                    <p class="hint" id="drawerEmpty" data-i18n="mesh.drawerEmpty"></p>
-                    <ul class="live-grid" id="drawerList"></ul>
-                </div>
-                <div class="live-watch" id="liveWatch" hidden>
-                    <div class="watch-main">
-                        <div class="video-box" id="drawerVideoBox">
-                            <video id="drawerVideo" autoplay playsinline muted></video>
-                            <div class="viewer-title" id="drawerVideoTitle"></div>
-                            <div class="video-controls">
-                                <button class="video-btn" id="btnDrawerFullscreen" type="button">⛶</button>
-                                <button class="video-btn" id="btnDrawerCast" type="button">▣</button>
-                            </div>
-                        </div>
-                        <div class="watch-actions">
-                            <button class="icon-btn" id="btnToggleLiveComments" type="button" aria-expanded="false"
-                                data-i18n-title="room.comments" aria-label="Comments">💬</button>
-                            <button class="btn-ghost small" id="btnPreviewOwnBroadcast" type="button" hidden
-                                data-i18n="room.previewMine"></button>
-                            <button class="btn-ghost small" id="btnCloseSelfPreview" type="button" hidden
-                                data-i18n="room.closePreview"></button>
-                            <button class="btn-ghost small" id="btnEndInlineBroadcast" type="button" hidden
-                                data-i18n="room.end"></button>
-                            <span class="status-text" id="liveOwnerStatus" role="status"></span>
-                        </div>
-                        <section class="card comments-card live-comments" id="liveComments" hidden>
-                            <h3 data-i18n="room.comments"></h3>
-                            <div class="comment-list" id="liveCommentList" aria-live="polite"></div>
-                            <div class="status-text" id="liveNoComments" data-i18n="room.noComments"></div>
-                            <form class="comment-form" id="liveCommentForm">
-                                <textarea id="liveCommentInput" rows="2" maxlength="500"
-                                    data-i18n-placeholder="room.commentPh"></textarea>
-                                <button class="btn-primary" id="liveCommentSend" type="submit"
-                                    data-i18n="room.send"></button>
-                            </form>
-                        </section>
-                    </div>
-                    <div class="watch-side">
-                        <h4 data-i18n="mesh.drawerUpNext"></h4>
-                        <ul class="drawer-list" id="drawerSuggestions"></ul>
-                    </div>
-                </div>
-            </div>
-        </section>
     </main>
 
     <button class="floating-mic" id="btnFloatingMic" type="button" hidden aria-pressed="false"
         data-i18n-title="room.micOn">🎙</button>
 
     <!-- Shared by every page: the network library, the link format, the languages, the media paths -->
-    <!-- Available links: the local network's, and the global ones used or saved before -->
+    <!-- Available links: one list of the links live now, each tagged local or global -->
     <div class="modal-backdrop" id="linksModal" hidden>
         <div class="modal card" role="dialog" aria-labelledby="linksModalTitle">
             <div class="modal-head">
                 <h3 id="linksModalTitle" data-i18n="join.availableLinks"></h3>
                 <button class="btn-ghost small" id="btnCloseLinks" type="button" data-i18n="settings.close"></button>
             </div>
-            <div class="segmented" id="linksTabs" role="tablist">
-                <button type="button" data-tab="local" class="active" data-i18n="join.tabLocal"></button>
-                <button type="button" data-tab="global" data-i18n="join.tabGlobal"></button>
-            </div>
             <div class="local-links" id="localLinksBox">
                 <div class="link-header">
-                    <span class="field-label" data-i18n="join.localLinks"></span>
+                    <span class="field-label" id="linksUpdated"></span>
                     <button class="btn-ghost small" id="btnRefreshLocalLinks" type="button" data-i18n="join.refreshLocal"></button>
                 </div>
-                <p class="hint" id="localLinksEmpty" data-i18n="join.localSearching"></p>
+                <p class="hint" id="localLinksEmpty" data-i18n="join.searching"></p>
                 <ul class="local-link-list" id="localLinksList"></ul>
-            </div>
-            <div class="local-links" id="globalLinksBox" hidden>
-                <p class="hint" id="globalLinksEmpty" data-i18n="join.globalNone"></p>
-                <ul class="local-link-list" id="globalLinksList"></ul>
             </div>
         </div>
     </div>
@@ -369,6 +360,7 @@
         </div>
     </div>
 
+    <script src="../../components/ripple/ripple.js"></script>
     <script src="../../../node_modules/socket.io-client/dist/socket.io.min.js"></script>
     <script src="../../media/adaptive-quality.js"></script>
     <script src="../../../backend/shared/protocol.js"></script>
@@ -387,6 +379,7 @@
     <script src="../../components/broadcast/public-broadcast.js"></script>
     <!-- This screen, one folder per page -->
     <script src="main-screen/home-context.js"></script>
+    <script src="main-screen/confirm-dialog.js"></script>
     <script src="main-screen/navigation.js"></script>
     <script src="create-link/create-form.js"></script>
     <script src="create-link/create-progress.js"></script>

@@ -14,21 +14,23 @@ body.side-bottom .layout { flex-direction: column-reverse; align-items: center; 
 [dir="rtl"] body.side-right .layout { flex-direction: row; }
 [dir="rtl"] body.side-left .layout { flex-direction: row-reverse; }
 
+/* Transparent: only the buttons show. The whole strip drags (bar.js); the buttons click. */
 .toolbar {
     display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px;
-    background: #0f1f24; border: 1px solid #1f6f78; border-radius: 30px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); box-sizing: border-box; flex: none;
+    background: transparent; box-sizing: border-box; flex: none; cursor: grab; touch-action: none;
 }
+.toolbar.dragging { cursor: grabbing; }
 body.side-right .toolbar, body.side-left .toolbar { flex-direction: column; width: 60px; height: 176px; }
 body.side-top .toolbar, body.side-bottom .toolbar { flex-direction: row; height: 60px; width: 176px; }
-.grip { -webkit-app-region: drag; cursor: grab; border-radius: 3px; background: #2b5d63; flex: none; }
+.grip { cursor: grab; border-radius: 3px; background: #2b5d63; flex: none; }
 body.side-right .grip, body.side-left .grip { width: 22px; height: 6px; }
 body.side-top .grip, body.side-bottom .grip { width: 6px; height: 22px; }
 
 .tool {
-    -webkit-app-region: no-drag; cursor: pointer; flex: none;
-    width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center;
-    background: #1b3238; color: #e6f2f2; transition: background 0.15s, color 0.15s;
+    cursor: pointer; flex: none;
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid #1f6f78; display: grid; place-items: center;
+    background: #0f1f24; color: #e6f2f2; transition: background 0.15s, color 0.15s;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 .tool:hover:not(:disabled) { background: #24454c; }
 .tool:disabled { opacity: 0.4; cursor: default; }
@@ -39,7 +41,11 @@ body.side-top .grip, body.side-bottom .grip { width: 6px; height: 22px; }
     50% { box-shadow: 0 0 0 7px rgba(45, 212, 191, 0); }
 }
 .pause .icon-paused { display: none; }
-.pause.on { background: #b45309; color: #fff; }
+.pause.on { background: #b45309; color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.75); }
+    50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+}
 .pause.on .icon-live { display: none; }
 .pause.on .icon-paused { display: block; }
 .stop { color: #fca5a5; }

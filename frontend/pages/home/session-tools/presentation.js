@@ -7,16 +7,83 @@
     const H = window.LabShowHome;
     const { el, state } = H;
 
-    // The two picture buttons stay small icons: no words appear over the picture. Their
-    // meaning is given to screen readers only (aria-label).
+    // The two picture buttons stay small icons: no words over the picture (their meaning is
+    // for screen readers only). Full screen fills the whole screen with the picture, not
+    // only the window; the floating broadcast keeps the picture alone above every window
+    // (Picture-in-Picture), and its "back" button brings the app back as it was.
     H.syncPresentationButtons = () => {
-        const icon = (button, normal, key) => {
-            button.textContent = state.presenting ? '\u21A9' : normal;
-            button.setAttribute('aria-label', H.t(state.presenting ? 'video.restore' : key));
-        };
-        icon(el.btnDrawerCast, '\u25A3', 'video.cast');
-        icon(el.btnDrawerFullscreen, '\u26F6', 'video.full');
+        el.btnDrawerFullscreen.textContent = '\u26F6';
+        el.btnDrawerFullscreen.setAttribute('aria-label', H.t('video.full'));
+        el.btnDrawerCast.textContent = '\u29C9';
+        el.btnDrawerCast.setAttribute('aria-label', H.t('video.float'));
     };
+
+    H.toggleVideoFullscreen = async () => {
+        try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else await el.drawerVideo.requestFullscreen();
+        } catch (error) {
+            console.error('full screen', error);
+        }
+    };
+
+    // The floating broadcast: the picture alone in a small window above every other one,
+    // with soft corners. It is the app's own window, so screen capture never sees it (the
+    // system picture-in-picture window could not be hidden). Hovering it shows "Back to the
+    // app"; it can be dragged by its top edge.
+    let floating = null;
+
+    function closeFloating() {
+        if (floating && !floating.closed) floating.close();
+        floating = null;
+    }
+
+    H.toggleFloatingVideo = () => {
+        if (floating && !floating.closed) return closeFloating();
+        const stream = el.drawerVideo.srcObject;
+        if (!stream) return;
+        const win = window.open('about:blank', 'FloatingPlayer');
+        if (!win) return;
+        floating = win;
+        const doc = win.document;
+        doc.title = 'Lab show';
+        doc.documentElement.lang = document.documentElement.lang;
+        doc.documentElement.dir = document.documentElement.dir;
+        const css = doc.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = new URL('../floating/floating.css', location.href).href;
+        doc.head.append(css);
+        const frame = doc.createElement('div');
+        frame.className = 'float-frame';
+        const grip = doc.createElement('div');
+        grip.className = 'float-grip';
+        const video = doc.createElement('video');
+        video.autoplay = true;
+        video.muted = true;
+        video.playsInline = true;
+        video.srcObject = stream;
+        const back = doc.createElement('button');
+        back.type = 'button';
+        back.className = 'float-back';
+        back.textContent = H.t('video.floatBack');
+        back.addEventListener('click', () => {
+            closeFloating();
+            if (H.api && H.api.showWindow) H.api.showWindow();
+        });
+        frame.append(video, grip, back);
+        doc.body.append(frame);
+        video.play().catch(() => {});
+    };
+
+    // The floating picture follows the one on the live page, and closes when it ends.
+    H.syncFloatingVideo = () => {
+        if (!floating || floating.closed) return;
+        const video = floating.document.querySelector('video');
+        if (!el.drawerVideo.srcObject) return closeFloating();
+        if (video && video.srcObject !== el.drawerVideo.srcObject) video.srcObject = el.drawerVideo.srcObject;
+    };
+    H.isFloatingOpen = () => Boolean(floating && !floating.closed);
+    window.addEventListener('beforeunload', closeFloating);
 
     H.togglePresentation = async () => {
         if (!H.hasBridge || !H.api.presentOnDisplay) return;

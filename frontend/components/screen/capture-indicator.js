@@ -46,6 +46,8 @@
     if (typeof api.onCapturePause === 'function') {
         api.onCapturePause((paused) => {
             live.forEach((track) => { if (track.kind === 'video') track.enabled = !paused; });
+            // The voice is held too (the microphone stays open; see the page's listeners).
+            window.dispatchEvent(new CustomEvent('labshow:hold-audio', { detail: { held: paused } }));
         });
     }
 

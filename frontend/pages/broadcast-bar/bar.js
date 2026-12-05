@@ -86,7 +86,33 @@
         $('requests').replaceChildren(...(state.requests || []).map(requestRow));
     }
 
+    // Dragged with the pointer (not the system's drag region, which did not move the window
+    // on every Windows setup): the main process follows the pointer, then snaps to an edge.
+    function bindDrag() {
+        const strip = $('toolbar');
+        let dragging = false;
+        strip.addEventListener('pointerdown', (event) => {
+            if (event.button !== 0 || event.target.closest('button')) return;
+            dragging = true;
+            strip.setPointerCapture(event.pointerId);
+            strip.classList.add('dragging');
+            api.drag('start', event.screenX, event.screenY);
+        });
+        strip.addEventListener('pointermove', (event) => {
+            if (dragging) api.drag('move', event.screenX, event.screenY);
+        });
+        const stop = (event) => {
+            if (!dragging) return;
+            dragging = false;
+            strip.classList.remove('dragging');
+            api.drag('end', event.screenX, event.screenY);
+        };
+        strip.addEventListener('pointerup', stop);
+        strip.addEventListener('pointercancel', stop);
+    }
+
     if (api) {
+        bindDrag();
         api.onState(draw);
         $('mic').addEventListener('click', () => api.mic());
         $('pause').addEventListener('click', () => api.pause());

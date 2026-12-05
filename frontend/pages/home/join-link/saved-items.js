@@ -1,6 +1,5 @@
 // The two pop-ups of the join tab, so nobody has to type a long link or key:
-//   available links - the local network's links (see local-links.js) and the global links
-//                     this person used or saved before, each with its broadcast title;
+//   available links - every link live now, local or global (see local-links.js);
 //   saved keys      - keys other people gave, each with a name; searchable; a key is added
 //                     by pasting it with a name (also from Settings > Key wallet).
 // Every item has a copy button and an arrow that puts it straight into its field.
@@ -58,42 +57,6 @@
         H.setStatus(el.meshJoinStatus, 'join.linkCopied', 'ok');
         el.meshJoinKey.focus();
     };
-
-    // The global tab: every global link of the links directory, newest first, then the global
-    // links this person used or saved (which the directory may no longer list).
-    async function showGlobalLinks() {
-        const [listed, saved] = await Promise.all([
-            H.api.directoryLinks ? H.api.directoryLinks() : [],
-            H.api.savedLinks ? H.api.savedLinks() : []
-        ]);
-        const seen = new Set((listed || []).map((entry) => entry.link));
-        const links = [...(listed || []), ...(saved || []).filter((entry) => !seen.has(entry.link))];
-        el.globalLinksList.replaceChildren(...links.map((entry) => {
-            const li = document.createElement('li');
-            li.className = 'local-link-item';
-            const title = document.createElement('span');
-            title.className = 'local-link-title';
-            title.textContent = entry.title || H.t('join.unnamed');
-            const text = document.createElement('code');
-            text.className = 'local-link-text ltr';
-            text.textContent = entry.link;
-            const remove = entry.id ? async () => {
-                await H.api.removeSavedLink(entry.id);
-                showGlobalLinks();
-            } : null;
-            li.append(title, H.itemButtons(entry.link, () => H.useLink(entry.link), remove), text);
-            return li;
-        }));
-        el.globalLinksEmpty.hidden = links.length > 0;
-    }
-
-    function pickTab(tab) {
-        el.linksTabs.querySelectorAll('button').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
-        el.localLinksBox.hidden = tab !== 'local';
-        el.globalLinksBox.hidden = tab !== 'global';
-        if (H.watchLocalLinks) H.watchLocalLinks(tab === 'local' && !el.linksModal.hidden);
-        if (tab === 'global') showGlobalLinks();
-    }
 
     function closeLinks() {
         closeModal(el.linksModal, () => { if (H.watchLocalLinks) H.watchLocalLinks(false); });
@@ -155,10 +118,9 @@
         el.btnAvailableLinks.addEventListener('click', () => {
             if (!H.hasBridge) return;
             openModal(el.linksModal);
-            pickTab('local');
+            H.watchLocalLinks(true);
         });
         el.btnCloseLinks.addEventListener('click', closeLinks);
-        el.linksTabs.querySelectorAll('button').forEach((button) => button.addEventListener('click', () => pickTab(button.dataset.tab)));
         el.btnSavedKeys.addEventListener('click', openKeys);
         el.btnCloseKeys.addEventListener('click', () => closeModal(el.keysModal));
         el.keysSearch.addEventListener('input', showKeys);
