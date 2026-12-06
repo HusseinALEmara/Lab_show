@@ -149,8 +149,9 @@ function registerHostHandlers(node, socket, { reach, relay, forwardSessionAudio 
         safeCallback(callback, { ok: true });
     });
 
-    // "Ask me first" can be switched on or off at any time, also while broadcasting: from then
-    // on everyone who joins waits for the owner (or nobody does).
+    // The join switch ("by request" or "without a request") can change at any time, also
+    // while broadcasting: from then on everyone who joins waits for the owner (or nobody
+    // does); nobody already in is removed.
     on(socket, 'host:set-approval', ({ on: enabled } = {}, callback) => {
         if (!node.isHost(socket)) return fail(callback, 'host-only');
         if (!store.setRequireApproval(enabled === true)) return fail(callback, 'no-session');

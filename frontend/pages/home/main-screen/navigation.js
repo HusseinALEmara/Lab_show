@@ -14,8 +14,23 @@
         }
     }
 
+    // The live tab opens only with something to watch: a broadcast (or link) of mine, or a
+    // link I joined with its code. Otherwise it is grey and says why.
+    H.syncLiveTab = () => {
+        const open = Boolean(H.sessionIsActive && H.sessionIsActive());
+        el.btnOpenLive.disabled = !open;
+        // Translated again with the page when the language changes.
+        if (open) {
+            el.btnOpenLive.removeAttribute('data-i18n-title');
+            el.btnOpenLive.removeAttribute('title');
+        } else {
+            el.btnOpenLive.setAttribute('data-i18n-title', 'mesh.liveLocked');
+            el.btnOpenLive.title = H.t('mesh.liveLocked');
+        }
+    };
+
     H.showPane = (name, resetWelcomeTab = false) => {
-        if (H.syncApprovalToggles) H.syncApprovalToggles();
+        H.syncLiveTab();
         el.welcomePane.hidden = name !== 'welcome' && name !== 'live';
         el.broadcastPane.hidden = name !== 'broadcast';
         // The local links are looked for only while their pop-up is open (saved-items.js).
@@ -61,7 +76,8 @@
     H.bindNavigation = () => {
         el.tabCreate.addEventListener('click', () => H.showWelcomeTab('create'));
         el.tabJoin.addEventListener('click', () => H.showWelcomeTab('join'));
-        el.btnOpenLive.addEventListener('click', () => H.openLivePage(true));
+        el.btnOpenLive.addEventListener('click', () => { if (!el.btnOpenLive.disabled) H.openLivePage(true); });
+        H.syncLiveTab();
         el.btnBackToWelcome.addEventListener('click', () => {
             H.stopIncoming();
             H.stopMyBroadcast();

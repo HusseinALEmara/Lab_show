@@ -1,19 +1,18 @@
-// How busy this device is. A broadcast with no fixed viewer limit is bounded by what the
-// broadcasting device can carry: once its processor stays at the limit (85% by default,
-// LABSHOW_LOAD_LIMIT in .env), or its available memory falls under 400 MB, new people are
-// refused with a clear message instead of slowing down everyone already watching.
-// Memory is judged by what is still available, not by the share in use: Windows laptops
-// commonly run at 80-90% in use with over a gigabyte still available (85.7% in use and
-// 1.1 GB available measured on an 8 GB laptop), and a share limit
-// refused every viewer there while one more viewer needs only a few megabytes.
+// How busy this device is. A broadcast has no fixed viewer limit: it is bounded by what the
+// broadcasting device can carry. Founder's order (2026-12-06): each join request is judged
+// by a fresh measurement, the average of the next five seconds, before it is let in (or
+// before the owner is asked). Once the processor or the memory in use reaches the limit
+// (96% by default, LABSHOW_LOAD_LIMIT in .env), that person is refused with a clear message
+// instead of slowing down everyone already watching.
+// Memory in use is the share not available: on Windows os.freemem() counts the reusable
+// standby cache as available (85.7% in use with 1.1 GB available was measured on the
+// founder's 8 GB laptop, far from the limit).
 const os = require('node:os');
 
-const DEFAULT_LIMIT_PERCENT = 85;
-const MIN_FREE_BYTES = 400 * 1024 * 1024;
-const SAMPLE_MS = 2000;
-// The average of the last three samples (about six seconds): one short spike does not
-// refuse anybody, a lasting load does.
-const WINDOW = 3;
+const DEFAULT_LIMIT_PERCENT = 96;
+const MEASURE_MS = 5000;
+// Memory is read this many times across the measurement, and averaged.
+const MEMORY_READINGS = 6;
 
 function cpuTimes() {
     let idle = 0;
@@ -30,79 +29,57 @@ function memoryShare() {
     return total > 0 ? 1 - os.freemem() / total : 0;
 }
 
-// Physical memory still available (on Windows this includes the reusable standby cache).
-function freeMemory() {
-    return os.freemem();
-}
-
 function limitFromEnv(value) {
     const percent = Number(value);
     return Number.isFinite(percent) && percent >= 50 && percent <= 100 ? percent : DEFAULT_LIMIT_PERCENT;
 }
 
-// readCpu / readMemory are replaceable for tests. Returns { start, stop, sample, isOverloaded, snapshot }.
+const pause = (ms) => new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    timer.unref?.();
+});
+
+// readCpu / readMemory / wait are replaceable for tests. Returns { measure, isOverloaded, last }.
 function createDeviceLoad({
     limitPercent = limitFromEnv(process.env.LABSHOW_LOAD_LIMIT),
     readCpu = cpuTimes,
     readMemory = memoryShare,
-    readFreeMemory = freeMemory,
-    minFreeBytes = MIN_FREE_BYTES,
-    sampleMs = SAMPLE_MS
+    measureMs = MEASURE_MS,
+    wait = pause
 } = {}) {
     const limit = limitPercent / 100;
-    const cpuSamples = [];
-    const memorySamples = [];
-    const freeSamples = [];
+    // Requests arriving together share the measurement already running: one five-second
+    // reading answers them all, and a crowd cannot start a crowd of timers.
+    let running = null;
     let last = null;
-    let timer = null;
 
-    function sample() {
-        const now = readCpu();
-        if (last && now.total > last.total) {
-            const busy = 1 - (now.idle - last.idle) / (now.total - last.total);
-            cpuSamples.push(Math.min(1, Math.max(0, busy)));
-            if (cpuSamples.length > WINDOW) cpuSamples.shift();
+    async function takeMeasurement() {
+        const start = readCpu();
+        const memory = [readMemory()];
+        const step = measureMs / (MEMORY_READINGS - 1);
+        for (let i = 1; i < MEMORY_READINGS; i += 1) {
+            await wait(step);
+            memory.push(readMemory());
         }
-        last = now;
-        memorySamples.push(readMemory());
-        if (memorySamples.length > WINDOW) memorySamples.shift();
-        freeSamples.push(readFreeMemory());
-        if (freeSamples.length > WINDOW) freeSamples.shift();
+        const end = readCpu();
+        const spent = end.total - start.total;
+        const cpu = spent > 0 ? Math.min(1, Math.max(0, 1 - (end.idle - start.idle) / spent)) : 0;
+        const mem = memory.reduce((sum, value) => sum + value, 0) / memory.length;
+        last = { cpu, memory: mem, limit, overloaded: cpu >= limit || mem >= limit, at: Date.now() };
+        return last;
     }
 
-    const average = (list) => (list.length ? list.reduce((sum, value) => sum + value, 0) / list.length : 0);
-
-    // memory: the share in use (for information); freeBytes: what is still available.
-    function snapshot() {
-        return {
-            cpu: average(cpuSamples),
-            memory: average(memorySamples),
-            freeBytes: freeSamples.length ? average(freeSamples) : Infinity,
-            limit,
-            minFreeBytes
-        };
-    }
-
-    function isOverloaded() {
-        const { cpu, freeBytes } = snapshot();
-        return cpu >= limit || freeBytes < minFreeBytes;
+    // The average load over the next five seconds: { cpu, memory, limit, overloaded }.
+    function measure() {
+        if (!running) running = takeMeasurement().finally(() => { running = null; });
+        return running;
     }
 
     return {
-        start() {
-            if (timer) return;
-            sample();
-            timer = setInterval(sample, sampleMs);
-            timer.unref?.();
-        },
-        stop() {
-            if (timer) clearInterval(timer);
-            timer = null;
-        },
-        sample,
-        snapshot,
-        isOverloaded
+        measure,
+        isOverloaded: async () => (await measure()).overloaded,
+        last: () => last
     };
 }
 
-module.exports = { createDeviceLoad, DEFAULT_LIMIT_PERCENT, MIN_FREE_BYTES, limitFromEnv };
+module.exports = { createDeviceLoad, DEFAULT_LIMIT_PERCENT, MEASURE_MS, limitFromEnv };

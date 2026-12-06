@@ -62,7 +62,7 @@
         if (H.api.armCapture) await H.api.armCapture();
         const title = el.meshTitle.value.trim() || H.t('mesh.defaultTitle');
         state.broadcastMode = H.segmentValue(el.meshBroadcastKind, 'kind', 'many') === 'single' ? 'single' : 'many';
-        const { maxViewers, publicMaxViewers } = H.readViewerLimits();
+        const { requireApproval, maxViewers, publicMaxViewers } = H.readJoinRules();
         state.publicMaxViewers = publicMaxViewers;
         const mode = H.segmentValue(el.meshNetworkMode);
         const duration = Number(el.meshDuration.value);
@@ -84,7 +84,7 @@
             if (!H.createStillActive(seq)) return;
             // A global link waits for the router and the HTTPS tunnel: give it the full time.
             state.socket.timeout(mode === 'global' ? 180000 : 20000).emit('host:create', {
-                requireApproval: el.meshApproval.checked,
+                requireApproval,
                 title,
                 durationMinutes: duration,
                 networkMode: mode,

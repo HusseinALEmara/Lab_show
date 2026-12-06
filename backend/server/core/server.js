@@ -142,7 +142,6 @@ function createLocalHostNode({
                 await tlsDoor.start();
                 const udpBoundPort = await udp.start();
                 await startTurn();
-                if (deviceLoad) deviceLoad.start();
                 resolve({
                     port: node.listeningPort, udpPort: udpBoundPort, ips: getLocalIPs(), hostSecret,
                     turnPort: node.turnServer ? node.turnServer.port : 0,
@@ -158,7 +157,6 @@ function createLocalHostNode({
                 node.turnServer = null;
             }
             tlsDoor.stop();
-            if (deviceLoad) deviceLoad.stop();
             io.close();
             if (httpServer.listening) httpServer.close(() => resolve());
             else resolve();

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.2/screen-create.png" alt="Creating a broadcast link" width="780">
+  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.3/screen-create.png" alt="Creating a broadcast link" width="780">
 </p>
 
 ---
@@ -27,7 +27,7 @@
 | **Follow every student's screen in a lab** | Choose *Many broadcasts to me*. Each student's screen appears on your live page; you pick which one to watch, full screen or on a projector. |
 | **Teach students in other cities or countries** | Make a **global** link. It works across the internet, behind home routers and most firewalls, always encrypted. |
 | **Work without internet** | Make a **local** link. Everything stays inside the room's network. |
-| **Decide who gets in** | Switch on *Ask me before anyone joins*: each person waits until you accept or refuse them, by name. |
+| **Decide who gets in** | Leave *Join the broadcast by request* as it is: each person waits until you accept or refuse them, by name. Switch it to *without a request* and nobody disturbs you. |
 | **Present slides on someone else's screen** | The presenter can let you press the arrow keys on their device (local network only) and take it back at any time. |
 
 Arabic and English interface, light and dark appearance, one installer, nothing else to set up.
@@ -46,12 +46,14 @@ A key is made on your device: its private half never leaves it, and only the pub
 what you share. You can make as many keys as you need and remove any of them at any time.
 
 <p align="center">
-  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.2/screen-settings.png" alt="Settings: language, appearance, API keys, block notifications" width="640">
+  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.3/screen-settings.png" alt="Settings: language, appearance, API keys, block notifications" width="640">
 </p>
 
 ### 2. Create a link
 
-On **Create a broadcast link**, give the broadcast a title, choose the layout and the network:
+On **Create a broadcast link**, give the broadcast a title, choose how people join (*by request*,
+or *without a request*), the layout, the network, and how long the link lives (one, three or
+eight hours; eight by default):
 
 * **Local**: for the same room or building. Ready in about a second.
 * **Global**: for anyone, anywhere. The link is announced to every Lab show app in the world
@@ -62,7 +64,7 @@ Sharing starts at once: no extra button, no system pop-up. The page just says
 *Link created*, and the button becomes a red **Delete link** (it asks before deleting).
 
 <p align="center">
-  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.2/screen-created.png" alt="After creating: a short note and a red Delete link button" width="780">
+  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.3/screen-created.png" alt="After creating: a short note and a red Delete link button" width="780">
 </p>
 
 ### 3. Join
@@ -75,7 +77,7 @@ one click) and your name, and choose **Join**. Each item has a **Copy** button a
 that puts it straight into its field.
 
 <p align="center">
-  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.2/screen-available-links.png" alt="Available links: local and global, newest first" width="780">
+  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.3/screen-available-links.png" alt="Available links: local and global, newest first" width="780">
 </p>
 
 ### 4. Broadcast
@@ -95,20 +97,21 @@ minutes to leave, after which the link is deleted and anyone still there is disc
 **Start broadcast** within those five minutes keeps the link and reaches whoever stayed.
 
 <p align="center">
-  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.2/screen-toolbar.png" alt="Floating toolbar with a join request" width="380">
+  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.3/screen-toolbar.png" alt="Floating toolbar with a join request" width="380">
 </p>
 
 ### 5. Watch
 
-The **Live broadcasts** tab (beside Create and Join) lists every broadcast you can watch, your
-own pinned first, even while stopped, with its red **Stop broadcast** or **Start broadcast**
-button. Under the picture: **full screen** (the whole screen, not only the window) and a
+The **Live broadcasts** tab (beside Create and Join) opens once you broadcast or join a link with
+its key; until then it stays grey. It lists every broadcast you can watch, your own pinned first, even while stopped, with its red **Stop broadcast** or **Start broadcast**
+button. Under the picture: **full screen** (the whole screen, with the app's own buttons) and a
 **floating broadcast**: the picture alone in a small window with soft corners above every other
-window, with a *Back to the app* button when you hover it. Like the app itself, the floating
+window, with a *Back to the broadcast* button when you hover it, which returns you to the same
+broadcast on the live tab. Like the app itself, the floating
 window is never seen by screen capture.
 
 <p align="center">
-  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.2/screen-live.png" alt="The live broadcasts tab with your own broadcast pinned first" width="780">
+  <img src="https://github.com/HusseinALEmara/Lab_show/releases/download/v3.2.3/screen-live.png" alt="The live broadcasts tab with your own broadcast pinned first" width="780">
 </p>
 
 ---
@@ -119,9 +122,11 @@ window is never seen by screen capture.
   the student's device to the teacher. Nothing passes through a third party.
 * **Adaptive picture.** A direct WebRTC connection when the network allows it, a WebSocket path
   when it does not; quality follows the available bandwidth.
-* **Attendees.** 30 by default, or as many as the broadcasting device can carry (new people are
-  refused while its processor is above 85% or memory runs low).
-* **Ask me first.** Can be switched on before or during a broadcast.
+* **Attendees.** As many as the broadcasting device can carry: for each person who asks to join,
+  the device measures its processor and memory over five seconds, and refuses that person if
+  either is at 96% or more.
+* **By request or without one.** One switch, before or during a broadcast: by request, you accept
+  or refuse each person; without a request, they join at once. Nobody already in is removed.
 * **Quiet broadcasting.** Windows notifications can be hidden while you share and are restored
   afterwards, even after a crash.
 * **Cancel at any time.** Deleting a link disconnects everyone who has it; stopping a broadcast
@@ -251,6 +256,17 @@ backend/                  the device's own server, in its own process
   shared/                   the link format and protocol, used by both sides
   tools/build/              building the installer
 ```
+
+The repository holds these two folders and nothing else but five files that must sit at the
+root: `package.json` and `package-lock.json` (the packages and the build), `.env` (the settings
+template), `.gitignore`, and this README. The two halves can be taken apart:
+
+* `backend/` never loads anything from `frontend/`. It runs on its own as a Node process
+  (`backend/backend.js`, with one message channel to whatever starts it), so it can move to
+  another machine or be started by another program.
+* `frontend/pages/` are plain HTML, CSS and JavaScript. They reach the computer only through one
+  bridge, `window.electronAPI` (`frontend/desktop/bridges/preload.js`); another host, such as a
+  university's own app opening this page from a button, provides the same bridge.
 
 ## Building from source
 

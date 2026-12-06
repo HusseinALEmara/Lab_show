@@ -30,6 +30,10 @@
 .page-tab.active { background: var(--panel); border-color: var(--teal); color: var(--text); }
 .page-tab.active small { color: var(--teal-bright); }
 .page-tab:focus-visible { outline: 2px solid var(--teal-bright); outline-offset: 2px; }
+/* The live tab with nothing to watch yet: grey, and not pressable. */
+.page-tab:disabled, .page-tab:disabled:hover {
+    background: transparent; color: var(--muted); opacity: 0.5; filter: grayscale(1); cursor: not-allowed;
+}
 
 .action-card { display: flex; flex-direction: column; padding: clamp(18px, 2vw, 26px); }
 .card-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }

@@ -29,7 +29,7 @@ function feedIsValid(session, socket, link, key) {
 function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
     const { io, store } = node;
 
-    on(socket, 'student:join', ({ keyHash, sealed, title, username, token, protocolVersion } = {}, callback) => {
+    on(socket, 'student:join', async ({ keyHash, sealed, title, username, token, protocolVersion } = {}, callback) => {
         const attempt = guard.guardedJoin(socket, callback, () => {
             const current = store.serialize();
             if (!isSessionCompatible(protocolVersion) || (current && !isCompatible(protocolVersion, current.protocolVersion))) {
@@ -48,27 +48,32 @@ function registerStudentHandlers(node, socket, { guard, forwardSessionAudio }) {
                     return { ok: false, error: 'bad-key' };
                 }
             }
-            // With the attendee switch on (no fixed limit, maxViewers 0) the device's own load
-            // decides: a busy device takes nobody new. With it off, 30 is the limit and the load
-            // is not judged.
-            if (current && current.maxViewers === 0 && !store.findBySocket(socket.id) && guard.isBusy()) {
-                return { ok: false, error: 'device-busy', limit: store.countDirectViewers() };
-            }
-            // Joining always creates a viewer: nobody can claim a role by itself.
             if (!current) return { ok: false, error: 'no-session' };
             // A stopped broadcast's link only lets people leave.
             if (current.closingUntil && !store.findBySocket(socket.id)) return { ok: false, error: 'link-closing' };
-            // "Ask me first": the right key is not enough; the owner accepts or refuses.
-            if (current.requireApproval && !store.findBySocket(socket.id)) return { ok: true, pending: true };
-            const joined = store.join({ code: current.code, title, socketId: socket.id, role: 'viewer' });
-            if (!joined.ok) return { ok: false, error: joined.reason === 'session-full' ? 'session-full' : 'bad-key' };
-            return { ok: true, result: joined };
+            return { ok: true, code: current.code };
         });
         // The guard already answered a locked visitor or the attempt that locked it.
         if (!attempt || attempt.ok === undefined) return;
         if (!attempt.ok) return guard.refuse(callback, attempt);
-        if (attempt.pending) return waitForOwner(title, callback);
-        welcome(attempt.result, callback);
+        const already = Boolean(store.findBySocket(socket.id));
+        // No fixed limit (maxViewers 0): the device's own load decides, measured now over five
+        // seconds and only for someone holding the right link and key (guessers learn nothing).
+        const before = store.serialize();
+        if (before && before.maxViewers === 0 && !already && await guard.isBusy()) {
+            return guard.refuse(callback, { error: 'device-busy', limit: store.countDirectViewers() });
+        }
+        if (!socket.connected) return;
+        // The link may have ended, changed or begun closing during the measurement.
+        const current = store.serialize();
+        if (!current || current.code !== attempt.code) return fail(callback, 'no-session');
+        if (current.closingUntil && !store.findBySocket(socket.id)) return fail(callback, 'link-closing');
+        // Joining by request: the right key is not enough; the owner accepts or refuses.
+        if (current.requireApproval && !store.findBySocket(socket.id)) return waitForOwner(title, callback);
+        // Joining always creates a viewer: nobody can claim a role by itself.
+        const joined = store.join({ code: current.code, title, socketId: socket.id, role: 'viewer' });
+        if (!joined.ok) return fail(callback, joined.reason === 'session-full' ? 'session-full' : 'bad-key');
+        welcome(joined, callback);
     });
 
     // The owner decides; the person waits on this same connection.

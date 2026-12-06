@@ -69,14 +69,10 @@
                 </div>
 
                 <div class="field">
-                    <span class="field-label" data-i18n="mesh.maxViewers"></span>
-                    <label class="settings-toggle" id="meshUnlimitedWrap">
-                        <input id="meshUnlimited" type="checkbox" />
-                        <span id="meshUnlimitedLabel" data-i18n="mesh.attendees30"></span>
-                    </label>
-                    <label class="settings-toggle" id="meshApprovalWrap">
-                        <input id="meshApproval" type="checkbox" />
-                        <span data-i18n="mesh.approval"></span>
+                    <span class="field-label" data-i18n="mesh.attendees"></span>
+                    <label class="settings-toggle" id="meshOpenJoinWrap">
+                        <input id="meshOpenJoin" type="checkbox" />
+                        <span id="meshOpenJoinLabel" data-i18n="mesh.joinByRequest"></span>
                     </label>
                 </div>
 
@@ -100,10 +96,9 @@
                 <div class="field">
                     <label class="field-label" for="meshDuration" data-i18n="mesh.duration"></label>
                     <select id="meshDuration">
-                        <option value="20" data-i18n="dur.20"></option>
                         <option value="60" data-i18n="dur.60"></option>
-                        <option value="180" selected data-i18n="dur.180"></option>
-                        <option value="480" data-i18n="dur.480"></option>
+                        <option value="180" data-i18n="dur.180"></option>
+                        <option value="480" selected data-i18n="dur.480"></option>
                     </select>
                 </div>
 
@@ -172,10 +167,6 @@
                 <div class="broadcast-titles">
                     <span class="broadcast-meta" id="liveMeta"></span>
                 </div>
-                <label class="settings-toggle approval-live" id="approvalOnLiveWrap" hidden>
-                    <input id="approvalOnLive" type="checkbox" />
-                    <span data-i18n="mesh.approval"></span>
-                </label>
             </header>
             <div class="card live-shell live-body">
                 <div class="live-browse" id="liveBrowse">
@@ -232,10 +223,6 @@
                     <span class="broadcast-meta" id="broadcastMeta"></span>
                 </div>
                 <!-- "Ask me first", for the link owner, also while broadcasting -->
-                <label class="settings-toggle approval-live" id="approvalOnBroadcastWrap" hidden>
-                    <input id="approvalOnBroadcast" type="checkbox" />
-                    <span data-i18n="mesh.approval"></span>
-                </label>
                 <button class="btn-ghost" id="btnBackToWelcome" type="button"
                     data-i18n="mesh.backToWelcome"></button>
             </header>

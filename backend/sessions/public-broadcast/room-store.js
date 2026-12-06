@@ -32,6 +32,9 @@ function normalizeComment(value) {
         .slice(0, MAX_COMMENT_LENGTH);
 }
 
+// 0 is the explicit "unlimited viewers" choice made by the session owner.
+const roomViewerLimit = (value) => (Number(value) === 0 ? 0 : Math.min(Math.max(Number(value) || MAX_VIEWERS, 1), 2000));
+
 function createRoomStore({ now = Date.now } = {}) {
     let room = null;
 
@@ -79,8 +82,7 @@ function createRoomStore({ now = Date.now } = {}) {
         maxViewers = MAX_VIEWERS
     }) {
         const duration = normalizeDurationMinutes(durationMinutes);
-        // 0 is the explicit "unlimited viewers" choice made by the session owner.
-        const viewerLimit = Number(maxViewers) === 0 ? 0 : Math.min(Math.max(Number(maxViewers) || MAX_VIEWERS, 1), 2000);
+        const viewerLimit = roomViewerLimit(maxViewers);
         room = {
             code: normalizeCode(code),
             requireApproval: requireApproval === true,

@@ -112,8 +112,9 @@ async function start(config) {
         releasePublicEndpoint: (port, protocol) => mapper.unmap(port, protocol),
         // The device's own TLS certificate for the direct path lives with its other data.
         tlsDir: config.workDir ? path.join(config.workDir, 'tls') : null,
-        // Nobody new joins while this device's processor or memory is at the limit (85% by
-        // default, LABSHOW_LOAD_LIMIT in .env): its broadcasts stay smooth for those watching.
+        // Nobody new joins while this device's processor or memory is at the limit (96% by
+        // default, LABSHOW_LOAD_LIMIT in .env), measured over five seconds for each request:
+        // its broadcasts stay smooth for those watching.
         deviceLoad: createDeviceLoad(),
         // An institution's domain (named tunnel) is the only public address when set.
         preferWebUrl: Boolean(config.tunnelToken && config.publicUrl),

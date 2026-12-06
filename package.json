@@ -1,7 +1,7 @@
 {
   "name": "lab-show",
   "productName": "Lab show",
-  "version": "3.2.2",
+  "version": "3.2.3",
   "description": "Free, encrypted screen sharing for classrooms, labs and meetings, on the local network or across the internet. No account, no central server.",
   "author": "Lab show",
   "main": "frontend/desktop/start/main.js",

@@ -49,7 +49,11 @@
         return Boolean(state.sessionCode && state.socket && state.socket.connected && (state.myRole || state.roomActive || state.isBroadcasting));
     }
 
+    H.sessionIsActive = sessionIsActive;
+
     H.syncFloatingMic = () => {
+        // Called on every start and end of a link, a join or a broadcast: the live tab follows.
+        if (H.syncLiveTab) H.syncLiveTab();
         if (!el.btnFloatingMic) return;
         el.btnFloatingMic.hidden = !sessionIsActive();
         const on = Boolean(H.RoomInline && H.RoomInline.active && H.RoomInline.micOn) || state.sessionMicOn;

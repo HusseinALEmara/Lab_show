@@ -140,6 +140,12 @@ body.viewer-active .video-box { display: flex; }
     background: rgba(8, 13, 14, 0.88); color: #fff; font-size: 0.9rem; cursor: pointer;
 }
 .video-btn:hover { background: var(--teal); }
+/* Full screen takes the whole box: the picture fills the screen, the app's buttons stay. */
+.video-box:fullscreen {
+    width: 100vw; height: 100vh; max-height: none; min-height: 0; aspect-ratio: auto;
+    border: none; border-radius: 0; background: #000;
+}
+.video-box:fullscreen .viewer-title { font-size: 0.9rem; }
 .video-box.is-fullscreen {
     position: fixed; inset: 0; width: 100vw; height: 100vh;
     max-height: none; aspect-ratio: auto; z-index: 99999;

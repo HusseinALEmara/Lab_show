@@ -15,9 +15,9 @@
         'welcomePane', 'broadcastPane', 'livePage',
         // page 1: create a link, or join one (two tabs)
         'tabCreate', 'tabJoin', 'createCard', 'joinCard',
-        'meshTitle', 'meshApproval', 'approvalOnBroadcast', 'approvalOnBroadcastWrap', 'approvalOnLive', 'approvalOnLiveWrap',
+        'meshTitle',
         'meshNetworkMode', 'meshBroadcastKind', 'meshKindHint',
-        'meshUnlimited', 'meshUnlimitedWrap', 'meshUnlimitedLabel', 'meshDuration', 'meshCreateBtn', 'meshCreateProgress',
+        'meshOpenJoin', 'meshOpenJoinWrap', 'meshOpenJoinLabel', 'meshDuration', 'meshCreateBtn', 'meshCreateProgress',
         'meshCreateStage', 'meshCreateTime', 'meshCreateStop', 'meshCreateStatus', 'meshLinkBox',
         'meshLinkText', 'meshCopyLinkBtn', 'meshCancelLinkBtn', 'meshReachNote', 'btnOpenLive',
         'meshJoinLink', 'meshJoinKey', 'meshJoinName', 'meshJoinBtn', 'meshJoinStatus',
@@ -33,7 +33,7 @@
         'viewerRelayControl', 'btnReceiverPause', 'btnFullscreen', 'waitingText', 'btnBackToWelcome',
         // page 3: the live broadcasts
         'liveMeta', 'liveBrowse', 'liveWatch', 'drawerList', 'drawerSuggestions',
-        'drawerEmpty', 'drawerVideo', 'drawerVideoTitle', 'btnDrawerFullscreen', 'btnDrawerCast',
+        'drawerEmpty', 'drawerVideo', 'drawerVideoBox', 'drawerVideoTitle', 'btnDrawerFullscreen', 'btnDrawerCast',
         'btnToggleLiveComments', 'liveComments', 'liveCommentList', 'liveNoComments', 'liveCommentForm',
         'liveCommentInput', 'liveOwnerStatus', 'btnEndInlineBroadcast',
         'btnCloseSelfPreview',

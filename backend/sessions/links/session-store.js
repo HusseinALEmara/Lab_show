@@ -18,6 +18,11 @@ const JOIN_ATTEMPT_LIMIT = 5; // max failed joins per minute per socket
 // typed code; each member who shares the screen serves that broadcast from its own
 // device (its feed), and the owner watches it there. maxViewers bounds the members
 // (0: no fixed bound; the device's load decides).
+const memberLimit = (value) => (Number(value) === 0
+    ? 0 : Math.min(Math.max(Number(value) || MAX_VIEWERS_DEFAULT, 1), MAX_VIEWERS_ABSOLUTE));
+const publicViewerLimit = (value) => (Number(value) === 0
+    ? 0 : Math.min(Math.max(Number(value) || MAX_VIEWERS_DEFAULT, 1), 1000));
+
 function createSessionStore({ now = Date.now } = {}) {
     let session = null;
     // Lazily bound: get() is defined below.
@@ -85,14 +90,13 @@ function createSessionStore({ now = Date.now } = {}) {
     }) {
         const duration = normalizeDurationMinutes(durationMinutes);
         // 0 means no fixed limit: only this device's own load decides (backend/security/device-load.js).
-        const viewersLimit = Number(maxViewers) === 0
-            ? 0 : Math.min(Math.max(Number(maxViewers) || MAX_VIEWERS_DEFAULT, 1), MAX_VIEWERS_ABSOLUTE);
+        const viewersLimit = memberLimit(maxViewers);
         // 0 means no limit for the single public broadcast; private members still
         // use the bounded direct-viewer count above.
-        const publicLimit = Number(publicMaxViewers) === 0 ? 0 : Math.min(Math.max(Number(publicMaxViewers) || MAX_VIEWERS_DEFAULT, 1), 1000);
+        const publicLimit = publicViewerLimit(publicMaxViewers);
         session = {
             code: normalizeCode(code),
-            // The owner accepts or refuses each person who joins (the "ask me first" switch).
+            // The owner accepts or refuses each person who joins (joining "by request").
             requireApproval: requireApproval === true,
             title: normalizeTitle(title, 'جلسة البث'),
             networkMode: networkMode === 'global' ? 'global' : 'local',

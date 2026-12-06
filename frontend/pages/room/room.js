@@ -424,7 +424,7 @@
                 const createPayload = {
                     title: params.get('title'),
                     networkMode: mode,
-                    durationMinutes: Number(params.get('duration')) || 180,
+                    durationMinutes: Number(params.get('duration')) || 480,
                     ownerName: params.get('name'),
                     code: params.get('code')
                 };

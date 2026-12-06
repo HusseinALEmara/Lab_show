@@ -13,11 +13,9 @@ const { secretsMatch } = require('../../../common/net-utils');
 function registerRoomViewerHandlers(node, socket, { guard, relay, allowTraffic }) {
     const { io, store, rooms } = node;
 
-    on(socket, 'room:join', ({ keyHash, sealed, token, name, protocolVersion } = {}, callback) => {
+    on(socket, 'room:join', async ({ keyHash, sealed, token, name, protocolVersion } = {}, callback) => {
         const attempt = guard.guardedJoin(socket, callback, () => {
             if (!isCompatible(protocolVersion, PROTOCOL_VERSION)) return { ok: false, error: 'incompatible' };
-            // A busy device takes nobody new; the refused person learns how many it carries.
-            // (Told only to someone holding the right code and link, so it reveals nothing to guessers.)
             const room = rooms.room;
             if (!room) return { ok: false, error: 'no-room' };
             if (!secretsMatch(room.token, String(token || ''))) return { ok: false, error: 'bad-token' };
@@ -27,19 +25,24 @@ function registerRoomViewerHandlers(node, socket, { guard, relay, allowTraffic }
             // A stopped broadcast's link only lets people leave (told only to a right key).
             const owning = store.serialize();
             if (owning && owning.closingUntil && owning.code === room.code && !rooms.viewerBySocket(socket.id)) return { ok: false, error: 'link-closing' };
-            const holdsLink = true;
-            // Only with no fixed limit (the attendee switch on) does the device's load decide.
-            if (holdsLink && room.maxViewers === 0 && !rooms.viewerBySocket(socket.id) && guard.isBusy()) {
-                return { ok: false, error: 'device-busy', limit: rooms.viewers().length };
-            }
-            // "Ask me first": the right key is not enough; the owner accepts or refuses.
-            if (room.requireApproval && !rooms.viewerBySocket(socket.id)) return { ok: true, pending: true };
-            const joined = rooms.join({ code: room.code, token, name, socketId: socket.id });
-            return joined.ok ? { ok: true, result: joined } : { ok: false, error: joined.error };
+            return { ok: true, code: room.code };
         });
         if (!attempt || attempt.ok === undefined) return;
         if (!attempt.ok) return guard.refuse(callback, attempt);
-        if (attempt.pending) {
+        // No fixed limit (maxViewers 0): the device's own load decides, measured now over five
+        // seconds and only for someone holding the right link and key.
+        const before = rooms.room;
+        if (before && before.maxViewers === 0 && !rooms.viewerBySocket(socket.id) && await guard.isBusy()) {
+            return guard.refuse(callback, { error: 'device-busy', limit: rooms.viewers().length });
+        }
+        if (!socket.connected) return;
+        // The broadcast may have ended or begun closing during the measurement.
+        const room = rooms.room;
+        if (!room || room.code !== attempt.code) return fail(callback, 'no-room');
+        const owning = store.serialize();
+        if (owning && owning.closingUntil && owning.code === room.code && !rooms.viewerBySocket(socket.id)) return fail(callback, 'link-closing');
+        // Joining by request: the right key is not enough; the owner accepts or refuses.
+        if (room.requireApproval && !rooms.viewerBySocket(socket.id)) {
             const asked = node.approvals.request({
                 requester: clientAddress(socket.handshake),
                 socketId: socket.id,
@@ -59,7 +62,9 @@ function registerRoomViewerHandlers(node, socket, { guard, relay, allowTraffic }
             socket.emit('join:waiting');
             return;
         }
-        welcomeViewer(attempt.result, callback);
+        const joined = rooms.join({ code: room.code, token, name, socketId: socket.id });
+        if (!joined.ok) return fail(callback, joined.error);
+        welcomeViewer(joined, callback);
     });
 
     function welcomeViewer(result, callback) {

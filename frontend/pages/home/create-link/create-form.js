@@ -1,54 +1,44 @@
 // The "create a link" form: the broadcast kind (several screens to me, or my screen to
-// everyone), local or global, the attendee switch (off: 30 at most; on: the device's own
-// load decides), and "ask me first". Keys are not chosen here: any key made on this
-// device (Settings > API keys) opens the link.
+// everyone), local or global, and the join switch. Keys are not chosen here: any key made
+// on this device (Settings > API keys) opens the link.
 (function () {
     'use strict';
 
     const H = window.LabShowHome;
     const { el, state } = H;
 
-    // The limits the form sends: { maxViewers, publicMaxViewers }. The switch on: 0, no
-    // fixed limit (the device's processor and memory decide); off: 30 attendees.
-    const FIXED_ATTENDEES = 30;
-    H.readViewerLimits = () => (el.meshUnlimited.checked
-        ? { maxViewers: 0, publicMaxViewers: 0 }
-        : { maxViewers: FIXED_ATTENDEES, publicMaxViewers: FIXED_ATTENDEES });
-
-    // "Ask me first": one choice shown in three places (the create form, and for the link
-    // owner on the broadcast page and the live page). Switching it while the link is live
-    // tells this device's server at once: from then on everyone who joins waits or not.
-    const approvalBoxes = () => [el.meshApproval, el.approvalOnBroadcast, el.approvalOnLive];
-
-    H.setApproval = (on) => {
-        for (const box of approvalBoxes()) box.checked = Boolean(on);
-        if (state.myRole === 'host' && state.socket && state.socket.connected) {
-            state.socket.emit('host:set-approval', { on: Boolean(on) });
-        }
-    };
-
-    // Shown on the broadcast and live pages to the link owner only.
-    H.syncApprovalToggles = () => {
-        const owner = state.myRole === 'host';
-        el.approvalOnBroadcastWrap.hidden = !owner;
-        el.approvalOnLiveWrap.hidden = !owner;
-    };
+    // The join switch (founder's order, 2026-12-06): off, everyone who joins sends a request
+    // the owner accepts or refuses; on, they join without a request, so the owner is not
+    // disturbed. Either way there is no fixed number: this device's own load decides how
+    // many it can carry (backend/security/device-load.js), so 0 is sent as the limit.
+    H.readJoinRules = () => ({ requireApproval: !el.meshOpenJoin.checked, maxViewers: 0, publicMaxViewers: 0 });
 
     // The switch says what it means in its current state.
-    function showAttendees() {
-        H.setText(el.meshUnlimitedLabel, el.meshUnlimited.checked ? 'mesh.attendeesDevice' : 'mesh.attendees30');
+    function showJoinMode() {
+        H.setText(el.meshOpenJoinLabel, el.meshOpenJoin.checked ? 'mesh.joinFree' : 'mesh.joinByRequest');
+    }
+
+    // Switched while the link is live: the owner's server applies it to everyone who joins
+    // from now on; nobody already in is removed.
+    function applyJoinMode() {
+        showJoinMode();
+        if (state.myRole !== 'host' || !state.myLink || !state.socket || !state.socket.connected) return;
+        const free = el.meshOpenJoin.checked;
+        state.socket.timeout(5000).emit('host:set-approval', { on: !free }, (error, reply) => {
+            if (error || !reply || !reply.ok) return H.setStatus(el.meshCreateStatus, H.errorKey(reply, 'mesh.joinModeFailed'), 'err');
+            H.setStatus(el.meshCreateStatus, free ? 'mesh.joinFreeNow' : 'mesh.joinByRequestNow', 'ok');
+        });
     }
 
     H.bindCreateForm = () => {
-        el.meshUnlimited.addEventListener('change', showAttendees);
-        showAttendees();
-        for (const box of approvalBoxes()) box.addEventListener('change', () => H.setApproval(box.checked));
+        el.meshOpenJoin.addEventListener('change', applyJoinMode);
+        showJoinMode();
         H.bindSegmented(el.meshNetworkMode);
         H.bindSegmented(el.meshBroadcastKind, 'kind', (kind) => {
             state.broadcastMode = kind === 'single' ? 'single' : 'many';
             H.setText(el.meshKindHint, state.broadcastMode === 'single' ? 'mesh.kindSingleHint' : 'mesh.kindManyHint');
         });
-        el.meshUnlimited.disabled = false;
+        el.meshOpenJoin.disabled = false;
         H.setText(el.meshKindHint, 'mesh.kindManyHint');
     };
 }());

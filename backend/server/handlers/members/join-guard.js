@@ -4,7 +4,8 @@
 //  - wrong codes and tokens are counted per address and lock that address for a while,
 //    and counted for the link as a whole: many addresses guessing together (a botnet)
 //    pause new joins to this device for a few minutes;
-//  - when this device is too busy (processor or memory at the limit), nobody new joins.
+//  - when this device is too busy (processor or memory at the limit, measured over five
+//    seconds for each request), nobody new joins.
 const { clientAddress } = require('../../../common/net-utils');
 const { fail, safeCallback } = require('../../messages/socket-helpers');
 const { approxPacketBytes } = require('../../../security/limits/connection-guard');
@@ -53,8 +54,9 @@ function createJoinGuard(node, { connections, joinAttempts, deviceLoad, linkAtte
         return outcome;
     }
 
-    // This device cannot take one more person now (processor or memory at the limit).
-    const isBusy = () => Boolean(deviceLoad && deviceLoad.isOverloaded());
+    // This device cannot take one more person now: the processor or the memory in use,
+    // averaged over the next five seconds, is at the limit. Resolves true or false.
+    const isBusy = async () => Boolean(deviceLoad && await deviceLoad.isOverloaded());
 
     // Sends a refusal. A busy device also says how many people it already carries.
     function refuse(callback, outcome) {

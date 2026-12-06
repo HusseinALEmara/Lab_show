@@ -19,6 +19,8 @@ function registerWindow({ refreshTray, updateNotificationGuard }) {
     ipcMain.on('window:show', (event) => {
         const { mainWindow } = appState;
         if (!isAppWindow(event.sender) || !mainWindow || mainWindow.isDestroyed()) return;
+        // A minimized window is brought back too (show() alone leaves it in the taskbar).
+        if (mainWindow.isMinimized()) mainWindow.restore();
         mainWindow.show();
         mainWindow.focus();
     });
